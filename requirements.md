@@ -32,5 +32,7 @@ Required production values are `DATABASE_URL`, `REDIS_URL`, `SESSION_SECRET` and
 - Preview responds successfully at `/healthz`, `/readyz`, `/api/v1/cities`, `/api/v1/categories`, `/manus-routes.json` and the home page.
 - Booking and payment database paths use MySQL-safe SQL and do not rely on PostgreSQL-only features.
 - Ordinary sync inserts, updates and deletes publish Redis change events.
+- Production must use bounded multi-worker execution and CDN-compatible caching for public read traffic; a Rust load generator must measure defined workloads without creating unbounded local tasks.
+- For the documented read-only one-million-virtual-user workload, the production-like four-worker topology must keep error rate below 0.1% at 500 active connections; write-heavy and one-million-simultaneous-connection capacity require separate staging tests.
 - The project has a committed `app.config.ts` logo asset and a canonical `main` checkpoint.
 - Publication is explicit and the final public URL is reported only after publication succeeds.

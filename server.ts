@@ -1,5 +1,7 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
+import cluster from 'node:cluster';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { config } from './server/core/config.ts';
 import { closeRedis, initRedis } from './server/core/redis.ts';
@@ -130,7 +132,30 @@ async function bootstrap() {
   });
 }
 
-bootstrap().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+const requestedWorkers = Number(process.env.WEB_CONCURRENCY || 0);
+const workerCount = config.isProd
+  ? Math.max(1, Math.min(4, requestedWorkers > 0 ? Math.floor(requestedWorkers) : os.availableParallelism()))
+  : 1;
+
+if (cluster.isPrimary && workerCount > 1) {
+  cluster.setupPrimary({ exec: process.argv[1] });
+  console.log(`[cluster] primary ${process.pid} starting ${workerCount} workers`);
+  let stopping = false;
+  for (let i = 0; i < workerCount; i += 1) cluster.fork();
+  cluster.on('exit', (worker, code, signal) => {
+    console.error(`[cluster] worker ${worker.process.pid} exited code=${code ?? 'none'} signal=${signal ?? 'none'}`);
+    if (cluster.isPrimary && !stopping) cluster.fork();
+  });
+  const stopWorkers = () => {
+    stopping = true;
+    for (const worker of Object.values(cluster.workers ?? {})) worker?.process.kill('SIGTERM');
+    setTimeout(() => process.exit(0), 15_000).unref();
+  };
+  process.on('SIGTERM', stopWorkers);
+  process.on('SIGINT', stopWorkers);
+} else {
+  bootstrap().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}

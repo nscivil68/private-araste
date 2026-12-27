@@ -42,6 +42,10 @@ Refresh tokens are stored in an HttpOnly cookie. The cookie uses `SameSite=None;
 
 The container build installs dependencies, builds the Vite frontend and bundles the Express entrypoint. The published deployment uses the root `Dockerfile` and an unauthenticated `/healthz` health path. Production configuration must provide `DATABASE_URL`, `REDIS_URL`, `SESSION_SECRET` and `APP_URL`. OTP and real payment settings are configured separately through secure WebDev secrets before production use.
 
+In production, the Node entrypoint uses up to four cluster workers, selected by `WEB_CONCURRENCY` or the available CPU count. Workers share the listening port and use managed Redis/MySQL for cross-process state. Public discovery responses use bounded short-TTL memory caching and CDN-friendly `Cache-Control` headers; authenticated and write paths are not treated as publicly cacheable.
+
+The Rust `arasteh-loadtest` crate provides bounded-worker load generation and JSON percentile output. The one-million virtual-user result and its limits are recorded in `docs/SCALE_TEST.md`; it is a capacity measurement for a defined read-only workload, not a guarantee of one million simultaneous TCP connections.
+
 The site is intentionally configured with explicit publication rather than auto-publish. A checkpoint is pushed to the canonical `main` branch before publication.
 
 ## Design direction

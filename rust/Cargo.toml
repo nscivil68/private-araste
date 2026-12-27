@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/arasteh-core", "crates/arasteh-gateway"]
+members = ["crates/arasteh-core", "crates/arasteh-gateway", "crates/arasteh-loadtest"]
 
 [workspace.package]
 edition = "2024"

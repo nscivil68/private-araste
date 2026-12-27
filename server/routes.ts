@@ -2593,6 +2593,7 @@ export function createApiRouter() {
   };
   const clientErrRateWindow = new Map<string, number[]>();
   const searchCache = new Map<string, { exp: number; rev: number; body: unknown }>();
+  const homeCache = new Map<string, { exp: number; rev: string; body: unknown }>();
   const manualSmsCooldown = new Map<string, number>();
   const checkoutCooldown = new Map<string, number>();
   const zipDownloadTickets = new Map<string, { userId: string; expiresAt: number }>();
@@ -3694,10 +3695,13 @@ export function createApiRouter() {
 
   // ==================== PUBLIC CATALOG & DISCOVERY ====================
   router.get('/cities', (_req, res) => {
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
     res.json({ items: store.data.cities });
   });
 
   router.get('/categories', (req, res) => {
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
+    res.setHeader('Vary', 'Accept-Encoding');
     const kind = req.query.kind as string | undefined;
     const items = store.data.serviceTypes.filter((st) => st.isActive && (!kind || st.kind === kind));
     res.json({ items });
@@ -3719,6 +3723,12 @@ export function createApiRouter() {
     const lat = Number(req.query.lat) || 35.7575;
     const lng = Number(req.query.lng) || 51.41;
     const userLoc = { lat, lng };
+    const homeKey = [viewerGender, lat.toFixed(3), lng.toFixed(3)].join('|');
+    res.setHeader('Cache-Control', 'public, max-age=5, stale-while-revalidate=30');
+    res.setHeader('Vary', 'Accept-Encoding, X-Audience-View');
+    const homeRev = [store.data.providers.length, store.data.services.length, store.data.products.length, store.data.campaigns.length].join(':');
+    const cachedHome = homeCache.get(homeKey);
+    if (cachedHome && cachedHome.exp > Date.now() && cachedHome.rev === homeRev) return res.json(cachedHome.body);
 
     const nowMsHome = Date.now();
     const activeCampaigns = store.data.campaigns.filter((c) => {
@@ -3753,7 +3763,7 @@ export function createApiRouter() {
 
     const publishedProducts = store.data.products.filter((pr) => pr.status === 'published');
 
-    res.json({
+    const body = {
       cms: store.data.cmsHome,
       studio: getPublicStudioConfig(),
       viewerGender,
@@ -3762,7 +3772,10 @@ export function createApiRouter() {
       featuredProviders,
       products: publishedProducts,
       cities: store.data.cities,
-    });
+    };
+    if (homeCache.size > 256) homeCache.clear();
+    homeCache.set(homeKey, { exp: Date.now() + 5_000, rev: homeRev, body });
+    res.json(body);
   });
 
   router.get('/media/:filename', (req, res) => {
