@@ -1,0 +1,36 @@
+# Arasteh product requirements
+
+## Product continuity
+
+The deployment must preserve the existing Arasteh product rather than replace it with a static marketing page or a reduced demo. The existing React screens and Express API remain the product surface.
+
+The public experience must include service discovery, city and category browsing, provider profiles, search, marketplace browsing, custom CMS pages and booking entry points. The authenticated experience must include customer bookings and account functions. Provider, seller and admin roles must retain their role-gated workspaces and studio/CMS tools.
+
+## Business capabilities
+
+The application must keep authentication, OTP/session handling, booking creation and conflict protection, provider/staff scheduling, payment initiation and settlement, loyalty, notifications, marketplace products and inquiries, inventory, accounting/ledger tools, audit logging and security controls.
+
+The application must support multiple API instances. Shared sessions and rate limits use managed Redis. Durable state and optimistic versions use the managed MySQL-compatible database.
+
+## Data requirements
+
+All durable application state must live in managed database tables after the one-time legacy import. The deployment must not depend on writable container files for correctness. Audit entries remain append-only. Payments cannot regress from `paid` to `init`. Booking overlap checks must remain safe when requests arrive concurrently on different instances.
+
+Migrations must be forward-only and checksummed. A fresh isolated database must be able to apply all committed migrations. Production and Preview use the same managed database, so destructive validation must run in an isolated test environment.
+
+## Deployment requirements
+
+The production container must build from the committed repository, listen on the runtime `PORT`, expose `/healthz` without authentication and serve the built SPA alongside the API. The deployment must use secure WebDev configuration for secrets and must not commit credentials.
+
+Required production values are `DATABASE_URL`, `REDIS_URL`, `SESSION_SECRET` and an HTTPS `APP_URL`. Real SMS and payment credentials are required before enabling live OTP and gateway payments. Demo seeding must remain disabled in production unless the operator explicitly opts in.
+
+## Acceptance checks
+
+- `npm run lint` passes.
+- `npm run build` produces both `dist` and `dist-server`.
+- The managed database accepts TLS connections and all migrations apply in an isolated empty database.
+- Preview responds successfully at `/healthz`, `/readyz`, `/api/v1/cities`, `/api/v1/categories`, `/manus-routes.json` and the home page.
+- Booking and payment database paths use MySQL-safe SQL and do not rely on PostgreSQL-only features.
+- Ordinary sync inserts, updates and deletes publish Redis change events.
+- The project has a committed `app.config.ts` logo asset and a canonical `main` checkpoint.
+- Publication is explicit and the final public URL is reported only after publication succeeds.

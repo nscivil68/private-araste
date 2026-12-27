@@ -1,0 +1,19 @@
+[package]
+name = "arasteh-core"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+base64.workspace = true
+hmac.workspace = true
+sha2.workspace = true
+hkdf.workspace = true
+subtle.workspace = true
+unicode-normalization = "0.1"
+sha1 = "0.10"
+
+[lib]
+doctest = false

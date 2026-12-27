@@ -1,0 +1,18 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# runtime data, secrets and build output must never be committed
+.data/
+dist/
+dist-server/
+rust/target/
+*.pem
+*.key
+*.p12
+*.sqlite

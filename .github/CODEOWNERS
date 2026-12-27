@@ -1,0 +1,9 @@
+# Replace @your-org/security with the real GitHub team/user that must review sensitive paths.
+* @your-org/maintainers
+/.github/ @your-org/security
+/Dockerfile* @your-org/security
+/docker-compose*.yml @your-org/security
+/server/core/ @your-org/security
+/server/security.ts @your-org/security
+/db/migrations/ @your-org/security
+/rust/crates/arasteh-core/ @your-org/security

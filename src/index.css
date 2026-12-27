@@ -1,0 +1,459 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Crisp White SuperApp Canvas + Arasteh Brand Palette */
+  --bg: #FFFFFF;
+  --bg-soft: #F5F6F9;
+  --tray: #F4F5F9;
+  --card: #FFFFFF;
+  --surface: #EFF1F5;
+  --pill-active: #DCE1E8;
+  --line: #E3E6EC;
+  --line-subtle: rgba(15, 23, 42, 0.05);
+
+  --ink: #1F2430;
+  --mut: #6B7280;
+  --ink-weak: rgba(31, 36, 48, 0.42);
+
+  --primary: #22A958;
+  --primary-variant: #00D170;
+  --secondary: #575EFF;
+  --blue: #0B63E5;
+  --ai: #623BD0;
+  --pro: #00A399;
+
+  /* Compatibility aliases used across existing modules */
+  --acc: #22A958;
+  --acc-deep: #1A8B47;
+  --acc2: #00D170;
+  --ok: #22A958;
+  --warn: #F5B400;
+  --danger: #D61F26;
+  --info: #0B63E5;
+
+  /* Gray Scale */
+  --gray01: #F5F6F9;
+  --gray02: #EFF1F5;
+  --gray03: #E3E6EC;
+  --gray04: #CBD0D8;
+  --gray05: #9CA3AF;
+  --gray06: #6B7280;
+  --gray07: #4B5563;
+  --gray08: #1F2430;
+
+  /* Weak Status Shells */
+  --status-ok-bg: #E3F6EA;
+  --status-ok-ink: #14462A;
+  --status-warn-bg: #FEF3D1;
+  --status-warn-ink: #573E0D;
+  --status-err-bg: #FDECEC;
+  --status-err-ink: #8E1F23;
+  --status-ai-bg: #F3EFFE;
+  --status-ai-ink: #4A2BA3;
+
+  /* Audience Chips */
+  --women-ink: #14462A;
+  --women-bg: #E3F6EA;
+  --men-ink: #0B4FC0;
+  --men-bg: #E8F0FE;
+  --both-ink: #14462A;
+  --both-bg: #E3F6EA;
+
+  --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.05);
+  --shadow-card: 0 3px 14px rgba(15, 23, 42, 0.07);
+  --shadow-nav: 0 -3px 16px rgba(15, 23, 42, 0.06);
+  --shimmer-base: #EEF0F4;
+  --shimmer-highlight: #F8F9FB;
+}
+
+.dark {
+  --bg: #14171C;
+  --bg-soft: #1B2028;
+  --tray: #1D232C;
+  --card: #1E242E;
+  --surface: #272E3B;
+  --pill-active: #2E3746;
+  --line: #2F3747;
+  --line-subtle: rgba(255, 255, 255, 0.07);
+
+  --ink: #F8FAFC;
+  --mut: rgba(241, 245, 249, 0.72);
+  --ink-weak: rgba(241, 245, 249, 0.4);
+
+  --primary: #3BD279;
+  --primary-variant: #00DD7F;
+  --secondary: #9193FF;
+  --blue: #4D8DFF;
+  --ai: #9B7BFF;
+  --pro: #2DD4BF;
+
+  --acc: #3BD279;
+  --acc-deep: #22A958;
+  --acc2: #00DD7F;
+  --ok: #3BD279;
+  --warn: #F5C242;
+  --danger: #F87171;
+  --info: #4D8DFF;
+
+  --gray01: #1B2028;
+  --gray02: #252C38;
+  --gray03: #2F3747;
+  --gray04: #4B5567;
+  --gray05: #7F8A9C;
+  --gray06: #BCC4CF;
+  --gray07: #E5E9F0;
+  --gray08: #F8FAFC;
+
+  --status-ok-bg: #1B3827;
+  --status-ok-ink: #6EE7A0;
+  --status-warn-bg: #3D3117;
+  --status-warn-ink: #FCD364;
+  --status-err-bg: #3C1E20;
+  --status-err-ink: #FCA5A5;
+  --status-ai-bg: #2E2252;
+  --status-ai-ink: #C4B5FD;
+
+  --women-ink: #6EE7A0;
+  --women-bg: #1B3827;
+  --men-ink: #93C5FD;
+  --men-bg: #1E2B45;
+  --both-ink: #6EE7A0;
+  --both-bg: #1B3827;
+
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.28);
+  --shadow-card: 0 6px 22px rgba(0, 0, 0, 0.36);
+  --shadow-nav: 0 -4px 20px rgba(0, 0, 0, 0.45);
+  --shimmer-base: #1E242E;
+  --shimmer-highlight: #2B3342;
+}
+
+@layer base {
+  html {
+    font-family: 'Vazirmatn', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: var(--bg);
+    color: var(--ink);
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--ink);
+    overflow-x: hidden;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .font-mono-tabular {
+    font-family: 'JetBrains Mono', 'Vazirmatn', monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.snapp-card-shadow {
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--line-subtle);
+}
+
+.snapp-tile-shadow {
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.055), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.group:hover .snapp-tile-shadow {
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.095), inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+.dark .snapp-tile-shadow {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.dark .group:hover .snapp-tile-shadow {
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.snapp-tile-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.snapp-tile-sheen::after {
+  content: '';
+  position: absolute;
+  inset: -40% -70%;
+  background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.52) 50%, transparent 58%);
+  transform: translateX(120%);
+  transition: transform 560ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.dark .snapp-tile-sheen::after {
+  background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.14) 50%, transparent 58%);
+}
+
+.group:hover .snapp-tile-sheen::after,
+.group:active .snapp-tile-sheen::after {
+  transform: translateX(-120%);
+}
+
+.snapp-fab-gradient {
+  background: radial-gradient(
+    circle at 32% 24%,
+    var(--primary-variant, #40E082) 0%,
+    var(--primary, #22A958) 55%,
+    var(--acc-deep, #168443) 100%
+  );
+}
+
+.snapp-bottom-shadow {
+  box-shadow: var(--shadow-nav);
+}
+
+.snapp-fab-shadow {
+  box-shadow: 0 8px 20px rgba(34, 169, 88, 0.4);
+}
+
+.dark .snapp-fab-shadow {
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+}
+
+/* ==================== PARTNER / PROVIDER WORKSPACE (آراسته‌پرو) ==================== */
+.pro-workspace {
+  --bg: #F2F5F8;
+  --bg-soft: #E9EFF4;
+  --tray: #E4ECF2;
+  --card: #FFFFFF;
+  --surface: #EDF2F6;
+  --pill-active: #D1ECE9;
+  --line: #DCE4EC;
+  --line-subtle: rgba(15, 23, 42, 0.06);
+
+  --primary: #0F766E;
+  --primary-variant: #0D9488;
+  --acc: #0F766E;
+  --acc-deep: #115E59;
+  --pro: #0D9488;
+  --pro-ink: #0F766E;
+  --pro-soft: #E0F4F1;
+
+  --status-ok-bg: #E0F4F1;
+  --status-ok-ink: #0F4C46;
+}
+
+.dark .pro-workspace {
+  --bg: #0E1319;
+  --bg-soft: #141B23;
+  --tray: #1A232E;
+  --card: #161D26;
+  --surface: #1F2936;
+  --pill-active: #153A37;
+  --line: #283444;
+  --line-subtle: rgba(255, 255, 255, 0.07);
+
+  --primary: #0F766E;
+  --primary-variant: #14B8A6;
+  --acc: #0F766E;
+  --acc-deep: #0D9488;
+  --pro: #2DD4BF;
+  --pro-ink: #5EEAD4;
+  --pro-soft: #133532;
+
+  --status-ok-bg: #133532;
+  --status-ok-ink: #5EEAD4;
+}
+
+.pro-hero-gradient {
+  background: linear-gradient(115deg, #072A2B 0%, #0D4F4B 52%, #0F766E 100%);
+}
+
+.dark .pro-hero-gradient {
+  background: linear-gradient(115deg, #061E20 0%, #0A3A38 56%, #0D5954 100%);
+}
+
+.pro-fab-gradient {
+  background: radial-gradient(circle at 32% 24%, #2DD4BF 0%, #0D9488 56%, #0F766E 100%);
+}
+
+.pro-fab-shadow {
+  box-shadow: 0 8px 20px rgba(13, 148, 136, 0.42);
+}
+
+.dark .pro-fab-shadow {
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.58);
+}
+
+/* ==================== FOUNDER / DEVELOPER STUDIO (استودیو آراسته) ==================== */
+.studio-workspace {
+  --bg: #F4F5F8;
+  --bg-soft: #ECEEF3;
+  --tray: #E6E9F0;
+  --card: #FFFFFF;
+  --surface: #F0F2F6;
+  --pill-active: #E0E7FF;
+  --line: #DFE3EC;
+  --line-subtle: rgba(15, 23, 42, 0.06);
+
+  --ink: #111827;
+  --mut: #525B6B;
+
+  --primary: #4338CA;
+  --primary-variant: #4F46E5;
+  --acc: #4338CA;
+  --acc-deep: #3730A3;
+  --studio-ink: #4338CA;
+  --studio-soft: #EEF2FF;
+}
+
+.dark .studio-workspace {
+  --bg: #0C0F14;
+  --bg-soft: #121721;
+  --tray: #181E2B;
+  --card: #141923;
+  --surface: #1C2332;
+  --pill-active: #1E2347;
+  --line: #262F42;
+  --line-subtle: rgba(255, 255, 255, 0.07);
+
+  --ink: #F3F5F9;
+  --mut: #9BA5B7;
+
+  --primary: #4338CA;
+  --primary-variant: #6366F1;
+  --acc: #4338CA;
+  --acc-deep: #4F46E5;
+  --studio-ink: #A5B4FC;
+  --studio-soft: #1B2040;
+}
+
+.studio-canvas-grid {
+  background-color: var(--bg-soft);
+  background-image: radial-gradient(rgba(67, 56, 202, 0.14) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.dark .studio-canvas-grid {
+  background-color: #090C11;
+  background-image: radial-gradient(rgba(165, 180, 252, 0.12) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.plum-gradient {
+  background: linear-gradient(135deg, #0F3A2B 0%, #176A47 55%, #22A958 100%);
+}
+
+.brand-gradient {
+  background: linear-gradient(135deg, #22A958 0%, #00C86F 100%);
+}
+
+.snapp-strip-emerald {
+  background: linear-gradient(100deg, #0D3D2B 0%, #146341 55%, #1E9451 100%);
+}
+
+.snapp-strip-crimson {
+  background: linear-gradient(100deg, #7B0D24 0%, #A91334 55%, #C91D42 100%);
+}
+
+.snapp-banner-green {
+  background: linear-gradient(115deg, #0B8A42 0%, #16AD56 58%, #22C568 100%);
+}
+
+.snapp-banner-teal {
+  background: linear-gradient(115deg, #0E7C74 0%, #149E94 58%, #22B8AC 100%);
+}
+
+.snapp-banner-blue {
+  background: linear-gradient(115deg, #104FA8 0%, #1C6ED6 58%, #348CF2 100%);
+}
+
+.snapp-banner-amber {
+  background: linear-gradient(120deg, #B45309 0%, #D97706 55%, #F59E0B 100%);
+}
+
+.snapp-banner-plum {
+  background: linear-gradient(120deg, #5B21B6 0%, #7C3AED 60%, #8B5CF6 100%);
+}
+
+.pro-banner-gradient {
+  background: linear-gradient(120deg, #FFF9D8 0%, #B9F4EF 100%);
+  color: #14301F;
+}
+
+.dark .pro-banner-gradient {
+  background: linear-gradient(120deg, #2B2A1E 0%, #133A37 100%);
+  color: #EDF0F2;
+}
+
+.ai-gradient {
+  background: linear-gradient(135deg, #623BD0 0%, #8861F6 100%);
+}
+
+@keyframes snappShimmerMove {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.snapp-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--shimmer-base) 20%,
+    var(--shimmer-highlight) 50%,
+    var(--shimmer-base) 80%
+  );
+  background-size: 200% 100%;
+  animation: snappShimmerMove 1.45s ease-in-out infinite;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes studioFadeUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes studioFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes studioZoomIn {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes studioSlideStart {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .studio-motion-fade-up { animation: studioFadeUp 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .studio-motion-fade-in { animation: studioFadeIn 380ms ease-out both; }
+  .studio-motion-zoom-in { animation: studioZoomIn 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .studio-motion-slide-start { animation: studioSlideStart 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

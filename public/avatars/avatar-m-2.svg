@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="bg-m2" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#DCF5EA"/>
+      <stop offset="100%" stop-color="#B0E4CE"/>
+    </linearGradient>
+  </defs>
+  <rect width="120" height="120" rx="60" fill="url(#bg-m2)"/>
+  <path d="M22 118C26 94 40 84 60 84C80 84 94 94 98 118H22Z" fill="#1F9D6B"/>
+  <rect x="52" y="68" width="16" height="20" rx="8" fill="#E3B195"/>
+  <ellipse cx="60" cy="52" rx="19.5" ry="22" fill="#ECC1A8"/>
+  <path d="M39 45C40 29 52 22 64 24C75 26 81 35 80 46C74 37 64 33 52 36C46 38 42 41 39 45Z" fill="#2E221D"/>
+  <circle cx="52" cy="52" r="2.2" fill="#231915"/>
+  <circle cx="68" cy="52" r="2.2" fill="#231915"/>
+  <rect x="45" y="47" width="13" height="9" rx="3" stroke="#1E293B" stroke-width="1.6"/>
+  <rect x="62" y="47" width="13" height="9" rx="3" stroke="#1E293B" stroke-width="1.6"/>
+  <line x1="58" y1="51.5" x2="62" y2="51.5" stroke="#1E293B" stroke-width="1.6"/>
+  <path d="M55 62C57.5 64 62.5 64 65 62" stroke="#8C4E45" stroke-width="2" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,6 @@
+title = "arasteh gitleaks"
+[extend]
+useDefault = true
+[allowlist]
+description = "public demo placeholders (never real credentials)"
+paths = ['''docker-compose\.rust\.yml''', '''\.env\.example''']

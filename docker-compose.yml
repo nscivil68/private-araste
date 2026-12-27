@@ -1,0 +1,99 @@
+# Production stack. Requires a .env (see .env.example). Postgres and Redis live on an INTERNAL network:
+# they have no route to the internet and publish no host ports.
+name: arasteh
+
+x-hardening: &hardening
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  app:
+    <<: *hardening
+    image: ${API_IMAGE:-arasteh-api:local}
+    build: .
+    env_file: .env
+    ports: ["127.0.0.1:3000:3000"]        # expose through the reverse proxy / CDN only
+    networks: [edge, backend]
+    volumes: ["arasteh-data:/var/lib/arasteh"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,noexec,nosuid,nodev"]
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 512
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  gateway:                                  # optional Rust edge:  docker compose --profile edge up -d
+    <<: *hardening
+    profiles: ["edge"]
+    image: ${GATEWAY_IMAGE:-arasteh-gateway:local}
+    build: { context: ., dockerfile: Dockerfile.gateway }
+    environment:
+      UPSTREAM_URL: http://app:3000
+      NODE_ENV: production
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET}
+      REDIS_URL: ${REDIS_URL:?set REDIS_URL}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      APP_URL: ${APP_URL:?set APP_URL}
+      TRUST_XFF: ${TRUST_XFF:-false}
+    ports: ["127.0.0.1:8080:8080"]
+    networks: [edge, backend]
+    read_only: true
+    mem_limit: 256m
+    pids_limit: 256
+    depends_on:
+      app: { condition: service_healthy }
+
+  postgres:
+    <<: *hardening
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: arasteh
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: arasteh
+    networks: [backend]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]   # required by the official image entrypoint
+    mem_limit: 2g
+    pids_limit: 512
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U arasteh -d arasteh"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    <<: *hardening
+    image: redis:7-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+    entrypoint: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --save '' --appendonly no --maxmemory 256mb --maxmemory-policy volatile-lru --protected-mode yes"]
+    networks: [backend]
+    read_only: true
+    mem_limit: 384m
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+networks:
+  edge: {}
+  backend:
+    internal: true
+
+volumes:
+  arasteh-data:
+  pgdata:

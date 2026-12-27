@@ -1,0 +1,6 @@
+{
+  "name": "آراسته | رزرو خدمات زیبایی، سلامت و فروشگاه",
+  "description": "بستر هوشمند کشف، رزرو خدمات زیبایی، کلینیک‌های سلامت و فروشگاه محصولات مراقبتی با فیلتر مخاطب، جستجوی مکانی و پنل مدیریت.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,17 @@
+-- 0002: generic documents and optimistic versions for MySQL.
+CREATE TABLE IF NOT EXISTS platform_documents (
+  collection VARCHAR(191) NOT NULL,
+  id VARCHAR(191) NOT NULL,
+  data JSON NOT NULL,
+  version BIGINT NOT NULL DEFAULT 1,
+  seq BIGINT NOT NULL AUTO_INCREMENT UNIQUE,
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (collection, id),
+  INDEX documents_collection_seq (collection, seq)
+);
+
+ALTER TABLE identity_users ADD COLUMN version BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE identity_user_security ADD COLUMN version BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE booking_bookings ADD COLUMN version BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE billing_payments ADD COLUMN version BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE billing_payments ADD COLUMN updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3);

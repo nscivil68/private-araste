@@ -1,0 +1,26 @@
+[workspace]
+resolver = "3"
+members = ["crates/arasteh-core", "crates/arasteh-gateway"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.85"
+license = "UNLICENSED"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "sync"] }
+tracing = "0.1"
+base64 = "0.22"
+hmac = "0.12"
+sha2 = "0.10"
+hkdf = "0.12"
+subtle = "2"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,6 @@
+{
+  "routes": [
+    { "path": "/", "title": "Arasteh home" },
+    { "path": "/?page=:slug", "title": "CMS page" }
+  ]
+}

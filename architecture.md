@@ -1,0 +1,88 @@
+# Arasteh architecture
+
+## Product scope
+
+Arasteh remains the existing full product. The public storefront, discovery, booking, authentication, customer workspace, provider workspace, seller marketplace, admin dashboard, CMS and studio tools continue to run from the React application and Express API. Payments, loyalty, audit, security settings, inventory and multi-instance synchronization remain part of the same application.
+
+## Runtime
+
+The site uses React 19 and Vite for the browser bundle. Express serves the API and the built SPA from the same Node.js 22 container. The listener binds to `0.0.0.0` and honors the platform `PORT` value, defaulting to `3000`. `/healthz` is unauthenticated and is used by the container health check and WebDev deployment.
+
+The WebDev project enables the managed server, MySQL-compatible database and Redis. The filesystem is treated as ephemeral. JSON files are used only as a one-time import source or a local fallback when no database is configured.
+
+## Data architecture
+
+PostgreSQL schemas were flattened into MySQL-compatible table names because the managed database does not provide PostgreSQL schemas, JSONB, arrays, `RETURNING`, GiST exclusion constraints, advisory locks or `LISTEN/NOTIFY`.
+
+| Product area | Managed table strategy |
+| --- | --- |
+| Identity | `identity_users`, `identity_user_security` |
+| Booking | `booking_bookings` |
+| Billing | `billing_payments` |
+| Audit | `platform_audit_logs` with append-only triggers |
+| Generic application state | `platform_documents(collection, id, data, version, seq, updated_at)` |
+| Migrations | `platform_schema_migrations` |
+| Future durable events | `platform_outbox` |
+
+The application owns forward-only, checksummed migrations. Migration execution is serialized with a MySQL named lock. Database JSON values are serialized at write time and normalized at read time because `mysql2` may return JSON columns as strings or parsed objects.
+
+Booking overlap protection uses a MySQL named resource lock, followed by an overlap query and insert inside a transaction. Payment settlement uses an atomic `init` to `paid` update. Optimistic versions protect ordinary document and typed-row sync writes.
+
+## Multi-instance behavior
+
+Redis provides shared refresh-session state and rate limiting. It also carries the `arasteh_changes` pub/sub channel. Each instance publishes committed ordinary sync mutations, booking writes and payment transitions. Subscribers apply remote rows in place so cached object references remain valid. A subscriber reconnect is followed by a full database hydration to reconcile missed events.
+
+Redis is a disposable coordination layer, not the source of truth. Durable state is always stored in the managed database.
+
+## Authentication and browser embedding
+
+Refresh tokens are stored in an HttpOnly cookie. The cookie uses `SameSite=None; Secure` when the request arrives through the HTTPS WebDev proxy or in production, so login works inside the cross-site Preview iframe. Plain HTTP development keeps `SameSite=Lax`. The API keeps CSRF checks on cookie-authenticated refresh and logout requests.
+
+## Deployment contract
+
+The container build installs dependencies, builds the Vite frontend and bundles the Express entrypoint. The published deployment uses the root `Dockerfile` and an unauthenticated `/healthz` health path. Production configuration must provide `DATABASE_URL`, `REDIS_URL`, `SESSION_SECRET` and `APP_URL`. OTP and real payment settings are configured separately through secure WebDev secrets before production use.
+
+The site is intentionally configured with explicit publication rather than auto-publish. A checkpoint is pushed to the canonical `main` branch before publication.
+
+## Design direction
+
+The existing Arasteh visual language is retained rather than replaced. It is a low-probability choice of **Persian service marketplace with tactile editorial commerce** (estimated probability 0.07), with **quiet clinical utility** (0.04) and **generic SaaS dashboard minimalism** (0.02) as rejected alternatives.
+
+### Design movement
+
+The interface combines Persian editorial commerce with tactile mobile marketplace patterns. It uses large rounded surfaces, soft green brand accents, focused pink category signals and compact operational panels.
+
+### Core principles
+
+- Make discovery and booking readable before adding operational detail.
+- Keep customer, provider, seller and admin workspaces role-gated but visually related.
+- Use direct Persian copy, clear status labels and visible next actions.
+- Preserve object identity and in-place updates in live operational views.
+
+### Color philosophy
+
+Green communicates trust, care and successful completion. Pink marks beauty categories and promotional emphasis. Warm off-white surfaces keep dense panels legible, while dark mode uses deep green-black surfaces instead of pure black.
+
+### Layout paradigm
+
+The storefront follows a vertical mobile-first feed with drawer-based navigation, map/search surfaces and bottom-oriented action clusters. Workspaces use a shell with a persistent contextual rail and focused panels rather than one undifferentiated dashboard grid.
+
+### Signature elements
+
+The Arasteh loop mark, soft category discs and tactile cards recur across storefront and workspace surfaces. Status chips use compact Persian labels and color rather than large decorative banners.
+
+### Interaction and animation
+
+Interactions should feel immediate and physical. Use short opacity, scale and slide transitions for sheets, drawers and cards. Avoid animation that delays booking, checkout or data-entry actions. Respect reduced-motion preferences.
+
+### Typography and voice
+
+Use the existing Persian-friendly system stack and tabular numerals for prices and operational counts. Headlines are warm and specific. CTAs are action-first, such as «رزرو نوبت» and «ورود به پنل سالن». Avoid generic welcome copy.
+
+### Brand essence
+
+Arasteh helps people find, book and operate beauty and care services in one Persian marketplace. Its personality is **warm, practical and trustworthy**.
+
+### Wordmark and signature color
+
+The loop mark represents a continuous care journey from discovery to aftercare. Arasteh green, centered on `#22A958`, is the ownable signature color used for trust and successful actions.
