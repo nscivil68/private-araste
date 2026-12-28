@@ -65,7 +65,7 @@ jobs:
       - run: cargo test --locked
       - name: vulnerable optional drivers are not compiled (guards rust/.cargo/audit.toml ignores)
         run: |
-          for c in rsa libsqlite3-sys sqlx-mysql sqlx-sqlite; do
+          for c in libsqlite3-sys sqlx-postgres sqlx-sqlite; do
             if ! cargo tree --target all -e normal,build,dev -i "$c" 2>&1 | grep -q "nothing to print"; then
               echo "::error::$c is compiled into the build; the audit ignore is no longer valid"; exit 1
             fi

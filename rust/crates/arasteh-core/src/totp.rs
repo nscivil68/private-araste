@@ -7,8 +7,14 @@ const B32: &[u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
 pub fn base32_decode(s: &str) -> Option<Vec<u8>> {
     let (mut bits, mut value, mut out) = (0u32, 0u32, Vec::new());
-    for ch in s.trim_end_matches('=').chars().filter(|c| !c.is_whitespace()) {
-        let idx = B32.iter().position(|&b| b as char == ch.to_ascii_uppercase())? as u32;
+    for ch in s
+        .trim_end_matches('=')
+        .chars()
+        .filter(|c| !c.is_whitespace())
+    {
+        let idx = B32
+            .iter()
+            .position(|&b| b as char == ch.to_ascii_uppercase())? as u32;
         value = (value << 5) | idx;
         bits += 5;
         if bits >= 8 {
@@ -24,7 +30,10 @@ pub fn hotp(key: &[u8], counter: u64) -> String {
     mac.update(&counter.to_be_bytes());
     let h = mac.finalize().into_bytes();
     let off = (h[h.len() - 1] & 0x0f) as usize;
-    let bin = (u32::from(h[off] & 0x7f) << 24) | (u32::from(h[off + 1]) << 16) | (u32::from(h[off + 2]) << 8) | u32::from(h[off + 3]);
+    let bin = (u32::from(h[off] & 0x7f) << 24)
+        | (u32::from(h[off + 1]) << 16)
+        | (u32::from(h[off + 2]) << 8)
+        | u32::from(h[off + 3]);
     format!("{:06}", bin % 1_000_000)
 }
 
@@ -50,7 +59,13 @@ mod tests {
     #[test]
     fn rfc6238_vector() {
         assert_eq!(hotp(b"12345678901234567890", 59 / 30), "287082");
-        assert_eq!(verify("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "287082", 59_000), Some(1));
-        assert_eq!(verify("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "000000", 59_000), None);
+        assert_eq!(
+            verify("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "287082", 59_000),
+            Some(1)
+        );
+        assert_eq!(
+            verify("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "000000", 59_000),
+            None
+        );
     }
 }

@@ -15,18 +15,30 @@ pub async fn headers(State(st): State<AppState>, req: Request, next: Next) -> Re
     let mut res = next.run(req).await;
     let h = res.headers_mut();
     let set = |h: &mut axum::http::HeaderMap, k: &'static str, v: &'static str| {
-        h.entry(HeaderName::from_static(k)).or_insert(HeaderValue::from_static(v));
+        h.entry(HeaderName::from_static(k))
+            .or_insert(HeaderValue::from_static(v));
     };
     set(h, "x-content-type-options", "nosniff");
     set(h, "referrer-policy", "strict-origin-when-cross-origin");
-    set(h, "permissions-policy", "geolocation=(self), camera=(), microphone=(), payment=(), usb=()");
+    set(
+        h,
+        "permissions-policy",
+        "geolocation=(self), camera=(), microphone=(), payment=(), usb=()",
+    );
     set(h, "cross-origin-opener-policy", "same-origin");
     set(h, "cross-origin-resource-policy", "same-site");
     set(h, "x-frame-options", "DENY");
     if st.cfg.is_prod {
-        set(h, "strict-transport-security", "max-age=63072000; includeSubDomains; preload");
+        set(
+            h,
+            "strict-transport-security",
+            "max-age=63072000; includeSubDomains; preload",
+        );
         if !is_api {
-            h.insert(header::CONTENT_SECURITY_POLICY, HeaderValue::from_static(CSP));
+            h.insert(
+                header::CONTENT_SECURITY_POLICY,
+                HeaderValue::from_static(CSP),
+            );
         }
     }
     h.remove(header::SERVER);
@@ -45,7 +57,8 @@ pub async fn static_cache(req: Request, next: Next) -> Response {
         } else {
             "public, max-age=3600"
         };
-        res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static(v));
+        res.headers_mut()
+            .insert(header::CACHE_CONTROL, HeaderValue::from_static(v));
     }
     res
 }

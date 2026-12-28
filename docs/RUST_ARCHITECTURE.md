@@ -8,14 +8,14 @@
                       │  • SPA + هدرهای امنیتی/CSP/HSTS، کش immutable
                       │  • rate-limit لبه (Redis مشترک؛ per-user / per-IP)
                       │  • load-shedding، request-id، /metrics (Prometheus)
-                      │  • endpointهای مهاجرت‌شده (بومی از PostgreSQL + کش + invalidation با NOTIFY)
-                      └─► proxy استریمی ──► Node API (legacy)  ──► PostgreSQL ◄── Rust
-                                                      └────────► Redis (نشست‌ها مشترک)
+                      │  • endpointهای مهاجرت‌شده (بومی از MySQL + کش + invalidation با Redis Pub/Sub)
+                      └─► proxy استریمی ──► Node API (legacy)  ──► MySQL-compatible ◄── Rust
+                                                      └────────► Redis (نشست‌ها و change-feed مشترک)
 ```
 قراردادهای مشترک تضمین می‌کنند هر دو runtime هم‌زمان کنار هم کار کنند:
 - **توکن دسترسی**: HKDF-SHA256 + HMAC-SHA256 با همان قالب؛ Rust توکن‌های Node را تأیید می‌کند (تست cross-language با توکن‌های تولیدشده توسط خود Node).
 - **نشست/ابطال**: کلیدهای Redis (`kv:sess:*`, `kv:rev:*`, `kv:ue:*`) با همان ساختار.
-- **دادهٔ مشترک**: همان PostgreSQL (`platform.documents` + جدول‌های تایپ‌شده)، هم‌گام با همان change-feed (`arasteh_changes`).
+- **دادهٔ مشترک**: همان MySQL-compatible (`platform_documents` + جدول‌های تایپ‌شده)، هم‌گام با همان Redis change-feed (`arasteh_changes`).
 
 ## ساختار workspace (`rust/`)
 | crate | مسئولیت |
@@ -29,9 +29,9 @@
 | موج | محتوا | وضعیت |
 |---|---|---|
 | ۰ | gateway: SPA، proxy، سپر لبه، metrics | ✅ |
-| ۱ | خواندن‌های عمومی داغ: `cities`, `categories` ✅؛ سپس `plans`, `home`, `providers/:id`, `search` (فیلتر جنسیتی سمت سرور + فاصله + PostGIS) | شروع شد |
+| ۱ | خواندن‌های عمومی داغ: `cities`, `categories` ✅؛ سپس `plans`, `home`, `providers/:id`, `search` (فیلتر جنسیتی سمت سرور + فاصله) | شروع شد |
 | ۲ | هویت: OTP، نشست و refresh چرخشی، 2FA، `/me` (توکن/KV از قبل سازگار) | بعدی |
-| ۳ | رزرو: availability، ایجاد (قید EXCLUDE)، وضعیت‌ها، worker انقضا | |
+| ۳ | رزرو: availability، ایجاد (قفل نام‌گذاری‌شدهٔ MySQL)، وضعیت‌ها، worker انقضا | |
 | ۴ | پرداخت/اشتراک (درگاه، callback اتمیک)، اعلان‌ها (SSE به‌جای polling) | |
 | ۵ | پورتال ارائه‌دهنده (۵۸)، فروشنده (۱۲)، وفاداری/هدیه | |
 | ۶ | ادمین (۵۱) و CMS؛ خاموش‌کردن Node | |

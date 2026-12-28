@@ -10,16 +10,25 @@ async fn main() {
             std::process::exit(1);
         }
     };
-    let filter = tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into());
+    let filter =
+        tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into());
     if cfg.is_prod {
-        tracing_subscriber::fmt().json().with_env_filter(filter).init();
+        tracing_subscriber::fmt()
+            .json()
+            .with_env_filter(filter)
+            .init();
     } else {
         tracing_subscriber::fmt().with_env_filter(filter).init();
     }
 
     let redis = match &cfg.redis_url {
         Some(url) => match redis::Client::open(url.as_str()) {
-            Ok(c) => match tokio::time::timeout(Duration::from_secs(5), redis::aio::ConnectionManager::new(c)).await {
+            Ok(c) => match tokio::time::timeout(
+                Duration::from_secs(5),
+                redis::aio::ConnectionManager::new(c),
+            )
+            .await
+            {
                 Ok(Ok(m)) => {
                     tracing::info!("redis connected (shared rate limiting)");
                     Some(m)
@@ -41,13 +50,18 @@ async fn main() {
         None => None,
     };
     let db = match &cfg.database_url {
-        Some(url) => match sqlx::postgres::PgPoolOptions::new().max_connections(10).acquire_timeout(Duration::from_secs(5)).connect(url).await {
+        Some(url) => match sqlx::mysql::MySqlPoolOptions::new()
+            .max_connections(10)
+            .acquire_timeout(Duration::from_secs(5))
+            .connect(url)
+            .await
+        {
             Ok(p) => {
-                tracing::info!("postgres connected (native endpoints enabled)");
+                tracing::info!("mysql connected (native endpoints enabled)");
                 Some(p)
             }
             Err(e) => {
-                tracing::warn!("postgres unavailable ({e}); native endpoints fall back to upstream");
+                tracing::warn!("mysql unavailable ({e}); native endpoints fall back to upstream");
                 None
             }
         },
@@ -58,12 +72,17 @@ async fn main() {
     let st = AppState::build(cfg, redis, db);
     native::spawn_cache_invalidator(st.clone());
     let app = build_app(st);
-    let listener = tokio::net::TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], port))).await.expect("bind");
-    tracing::info!("arasteh-gateway listening on :{port}");
-    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
-        })
+    let listener = tokio::net::TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], port)))
         .await
-        .expect("server");
+        .expect("bind");
+    tracing::info!("arasteh-gateway listening on :{port}");
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(async {
+        let _ = tokio::signal::ctrl_c().await;
+    })
+    .await
+    .expect("server");
 }

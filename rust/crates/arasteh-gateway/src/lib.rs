@@ -28,16 +28,25 @@ use tower_http::{
 async fn observe(State(st): State<AppState>, mut req: Request, next: Next) -> Response {
     let started = Instant::now();
     let rid = proxy::request_id(req.headers());
-    req.headers_mut().insert("x-request-id", HeaderValue::from_str(&rid).unwrap());
+    req.headers_mut()
+        .insert("x-request-id", HeaderValue::from_str(&rid).unwrap());
     st.metrics.in_flight.fetch_add(1, Relaxed);
     let mut res = next.run(req).await;
     st.metrics.in_flight.fetch_sub(1, Relaxed);
-    st.metrics.observe(res.status().as_u16(), started.elapsed().as_micros() as u64);
-    res.headers_mut().entry("x-request-id").or_insert(HeaderValue::from_str(&rid).unwrap());
+    st.metrics
+        .observe(res.status().as_u16(), started.elapsed().as_micros() as u64);
+    res.headers_mut()
+        .entry("x-request-id")
+        .or_insert(HeaderValue::from_str(&rid).unwrap());
     res
 }
 
-async fn rate_limit(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<SocketAddr>, req: Request, next: Next) -> Response {
+async fn rate_limit(
+    State(st): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    req: Request,
+    next: Next,
+) -> Response {
     let (name, window, max) = limiter::policy_for(req.uri().path(), req.method());
     let ip = proxy::client_ip(st.cfg.trust_xff, req.headers(), peer);
     // Authenticated traffic is limited per user (a shared NAT must not starve everyone); auth endpoints stay per-IP.
@@ -52,22 +61,36 @@ async fn rate_limit(State(st): State<AppState>, ConnectInfo(peer): ConnectInfo<S
             .map(|c| format!("u:{}", c.sub))
             .unwrap_or_else(|| format!("ip:{ip}"))
     };
-    let d = st.limiter.hit(&format!("{name}:{who}"), window, max * st.cfg.rate_scale).await;
+    let d = st
+        .limiter
+        .hit(&format!("{name}:{who}"), window, max * st.cfg.rate_scale)
+        .await;
     if !d.allowed {
         st.metrics.rate_limited.fetch_add(1, Relaxed);
         let rid = proxy::request_id(req.headers());
-        let mut r = proxy::api_error(StatusCode::TOO_MANY_REQUESTS, "RATE_LIMITED", "تعداد درخواست‌های شما بیش از حد مجاز است. کمی بعد دوباره تلاش کنید.", &rid);
-        r.headers_mut().insert(header::RETRY_AFTER, HeaderValue::from(d.retry_after_secs));
-        r.headers_mut().insert("x-ratelimit-remaining", HeaderValue::from(0u64));
+        let mut r = proxy::api_error(
+            StatusCode::TOO_MANY_REQUESTS,
+            "RATE_LIMITED",
+            "تعداد درخواست‌های شما بیش از حد مجاز است. کمی بعد دوباره تلاش کنید.",
+            &rid,
+        );
+        r.headers_mut()
+            .insert(header::RETRY_AFTER, HeaderValue::from(d.retry_after_secs));
+        r.headers_mut()
+            .insert("x-ratelimit-remaining", HeaderValue::from(0u64));
         return r;
     }
     let mut res = next.run(req).await;
-    res.headers_mut().insert("x-ratelimit-remaining", HeaderValue::from(d.remaining));
+    res.headers_mut()
+        .insert("x-ratelimit-remaining", HeaderValue::from(d.remaining));
     res
 }
 
 pub fn now_ms() -> f64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as f64).unwrap_or(0.0)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as f64)
+        .unwrap_or(0.0)
 }
 
 async fn healthz() -> impl IntoResponse {
@@ -75,10 +98,18 @@ async fn healthz() -> impl IntoResponse {
 }
 
 async fn readyz(State(st): State<AppState>) -> Response {
-    let up = st.http.get(format!("{}/healthz", st.cfg.upstream)).timeout(std::time::Duration::from_secs(2)).send().await;
+    let up = st
+        .http
+        .get(format!("{}/healthz", st.cfg.upstream))
+        .timeout(std::time::Duration::from_secs(2))
+        .send()
+        .await;
     let upstream_ok = up.map(|r| r.status().is_success()).unwrap_or(false);
     let redis_ok = match &st.redis {
-        Some(c) => redis::cmd("PING").query_async::<String>(&mut c.clone()).await.is_ok(),
+        Some(c) => redis::cmd("PING")
+            .query_async::<String>(&mut c.clone())
+            .await
+            .is_ok(),
         None => true,
     };
     let db_ok = match &st.db {
@@ -86,13 +117,26 @@ async fn readyz(State(st): State<AppState>) -> Response {
         None => true,
     };
     let ok = upstream_ok && redis_ok && db_ok;
-    let body = Json(serde_json::json!({ "status": if ok { "ready" } else { "degraded" }, "upstream": upstream_ok, "redis": redis_ok, "database": db_ok }));
-    (if ok { StatusCode::OK } else { StatusCode::SERVICE_UNAVAILABLE }, body).into_response()
+    let body = Json(
+        serde_json::json!({ "status": if ok { "ready" } else { "degraded" }, "upstream": upstream_ok, "redis": redis_ok, "database": db_ok }),
+    );
+    (
+        if ok {
+            StatusCode::OK
+        } else {
+            StatusCode::SERVICE_UNAVAILABLE
+        },
+        body,
+    )
+        .into_response()
 }
 
 async fn metrics(State(st): State<AppState>) -> Response {
     let mut r = Response::new(axum::body::Body::from(st.metrics.render()));
-    r.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("text/plain; version=0.0.4"));
+    r.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/plain; version=0.0.4"),
+    );
     r
 }
 
@@ -105,8 +149,12 @@ pub fn build_app(st: AppState) -> Router {
         .layer(RequestBodyLimitLayer::new(st.cfg.max_body_bytes));
 
     let index = st.cfg.static_dir.join("index.html");
-    let spa = ServeDir::new(&st.cfg.static_dir).append_index_html_on_directories(true).fallback(ServeFile::new(index));
-    let spa = Router::new().fallback_service(spa).layer(middleware::from_fn(security::static_cache));
+    let spa = ServeDir::new(&st.cfg.static_dir)
+        .append_index_html_on_directories(true)
+        .fallback(ServeFile::new(index));
+    let spa = Router::new()
+        .fallback_service(spa)
+        .layer(middleware::from_fn(security::static_cache));
 
     Router::new()
         .route("/healthz", get(healthz))
@@ -115,7 +163,10 @@ pub fn build_app(st: AppState) -> Router {
         .merge(api)
         .merge(spa)
         .layer(CompressionLayer::new())
-        .layer(middleware::from_fn_with_state(st.clone(), security::headers))
+        .layer(middleware::from_fn_with_state(
+            st.clone(),
+            security::headers,
+        ))
         .layer(middleware::from_fn_with_state(st.clone(), observe))
         .with_state(st)
 }

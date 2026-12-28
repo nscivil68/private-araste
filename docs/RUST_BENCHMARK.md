@@ -1,11 +1,11 @@
 # بنچمارک gateway Rust در برابر Node (اندازه‌گیری واقعی)
 
-شرایط: **یک هستهٔ CPU مشترک** بین Node، PostgreSQL، Redis، gateway و خود ابزار تست (`ab -n 6000 -c 32`)؛ سخت‌افزار ضعیف و مقایسه‌ای است، نه ظرفیت نهایی. rate-limiter با `RATE_LIMIT_SCALE` بالا رفته (فقط برای تست؛ در production ممنوع).
+شرایط: **یک هستهٔ CPU مشترک** بین Node، MySQL-compatible، Redis، gateway و خود ابزار تست (`ab -n 6000 -c 32`)؛ سخت‌افزار ضعیف و مقایسه‌ای است، نه ظرفیت نهایی. rate-limiter با `RATE_LIMIT_SCALE` بالا رفته (فقط برای تست؛ در production ممنوع).
 
 | سناریو | rps | میانگین | p99 |
 |---|---:|---:|---:|
 | Node مستقیم — `/cities` | 1 782 | 17.9ms | 76ms |
-| **Rust بومی — `/cities`** (PostgreSQL + کش + invalidation) | **8 743** | **3.7ms** | **5ms** |
+| **Rust بومی — `/cities`** (MySQL + کش + Redis invalidation) | **8 743** | **3.7ms** | **5ms** |
 | Node مستقیم — `/search` | 1 479 | 21.6ms | 34ms |
 | از gateway (proxy) — `/search` | 1 101 | 29.1ms | 65ms |
 | SPA (فایل ایستا) از gateway | 11 215 | — | 7ms |

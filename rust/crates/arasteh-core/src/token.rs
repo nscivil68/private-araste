@@ -21,7 +21,8 @@ pub struct AccessClaims {
 pub fn derive_key(secret: &str, purpose: &str) -> [u8; 32] {
     let hk = Hkdf::<Sha256>::new(Some(b"arasteh-v1"), secret.as_bytes());
     let mut okm = [0u8; 32];
-    hk.expand(purpose.as_bytes(), &mut okm).expect("32 bytes is a valid HKDF length");
+    hk.expand(purpose.as_bytes(), &mut okm)
+        .expect("32 bytes is a valid HKDF length");
     okm
 }
 
@@ -32,7 +33,9 @@ pub struct AccessVerifier {
 
 impl AccessVerifier {
     pub fn new(secret: &str) -> Self {
-        Self { key: derive_key(secret, "access-token") }
+        Self {
+            key: derive_key(secret, "access-token"),
+        }
     }
 
     /// Signature + expiry only. Revocation (Redis `rev:<sid>` / `ue:<sub>`) is checked by the caller.
@@ -54,7 +57,9 @@ impl AccessVerifier {
 
     /// Test/dev helper: mint a token exactly like the Node implementation.
     pub fn sign(&self, sub: &str, sid: &str, ep: u64, exp_ms: f64) -> String {
-        let body = B64.encode(format!(r#"{{"sub":"{sub}","sid":"{sid}","ep":{ep},"exp":{exp_ms}}}"#));
+        let body = B64.encode(format!(
+            r#"{{"sub":"{sub}","sid":"{sid}","ep":{ep},"exp":{exp_ms}}}"#
+        ));
         let mut mac = HmacSha256::new_from_slice(&self.key).expect("hmac key");
         mac.update(body.as_bytes());
         format!("{body}.{}", B64.encode(mac.finalize().into_bytes()))

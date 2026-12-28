@@ -1,4 +1,4 @@
-# Visual / functional test environment: React UI (unchanged) -> Rust gateway -> Node API -> PostgreSQL + Redis
+# Visual / functional test environment: React UI (unchanged) -> Rust gateway -> Node API -> MySQL + Redis
 #   docker compose -f docker-compose.rust.yml up --build        then open http://localhost:8080
 # Demo data and the on-screen OTP hint are ON here on purpose. This is NOT a production file:
 # credentials below are public placeholders and the stack must only ever be reachable from localhost.
@@ -8,7 +8,7 @@ services:
     ports: ["127.0.0.1:8080:8080"]   # demo stack: never expose beyond localhost
     environment:
       UPSTREAM_URL: http://api:3000
-      DATABASE_URL: postgres://arasteh:arasteh@postgres:5432/arasteh
+      DATABASE_URL: mysql://arasteh:arasteh@mysql:3306/arasteh
       REDIS_URL: redis://redis:6379
       SESSION_SECRET: dev-only-session-secret-change-me-0123456789abcdef
       PRODUCTION: "false"
@@ -20,19 +20,20 @@ services:
       PORT: "3000"
       SEED_DEMO_DATA: "true"
       SANDBOX_OTP_IN_RESPONSE: "true"
-      DATABASE_URL: postgres://arasteh:arasteh@postgres:5432/arasteh
+      DATABASE_URL: mysql://arasteh:arasteh@mysql:3306/arasteh
       REDIS_URL: redis://redis:6379
       SESSION_SECRET: dev-only-session-secret-change-me-0123456789abcdef
       DATA_DIR: /var/lib/arasteh
     volumes: ["arasteh-data:/var/lib/arasteh"]
     depends_on:
-      postgres: { condition: service_healthy }
+      mysql: { condition: service_healthy }
       redis: { condition: service_started }
-  postgres:
-    image: postgres:16-alpine
-    environment: { POSTGRES_USER: arasteh, POSTGRES_PASSWORD: arasteh, POSTGRES_DB: arasteh }
-    healthcheck: { test: ["CMD-SHELL", "pg_isready -U arasteh"], interval: 3s, retries: 20 }
-    volumes: ["pgdata:/var/lib/postgresql/data"]
+  mysql:
+    image: mysql:8.4
+    command: ["--mysql-native-password=ON"]
+    environment: { MYSQL_USER: arasteh, MYSQL_PASSWORD: arasteh, MYSQL_DATABASE: arasteh, MYSQL_ROOT_PASSWORD: root-dev-only }
+    healthcheck: { test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u arasteh -parasteh --silent"], interval: 3s, timeout: 3s, retries: 30 }
+    volumes: ["mysqldata:/var/lib/mysql"]
   redis:
     image: redis:7-alpine
-volumes: { arasteh-data: {}, pgdata: {} }
+volumes: { arasteh-data: {}, mysqldata: {} }

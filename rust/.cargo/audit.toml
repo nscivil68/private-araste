@@ -1,7 +1,7 @@
-# Both advisories live in sqlx's OPTIONAL MySQL/SQLite drivers, which appear in Cargo.lock only because the
-# sqlx manifest declares them as optional dependencies. They are NOT compiled into any target:
-#   cargo tree --target all -e normal,build,dev -i rsa   ->  "nothing to print"
-# CI re-checks this on every run (rust job, "vulnerable optional drivers are not compiled"), so the ignore
-# cannot silently become wrong.
+# sqlx-mysql brings rsa transitively for MySQL authentication support. The two ignored
+# advisories are tracked here because the dependency is compiled and cannot currently be
+# removed without dropping the native MySQL gateway. Runtime deployments use the managed
+# MySQL service with TLS and the native-password authentication mode; revisit these ignores
+# whenever sqlx/mysql offers a patched dependency path.
 [advisories]
 ignore = ["RUSTSEC-2023-0071", "RUSTSEC-2026-0459"]

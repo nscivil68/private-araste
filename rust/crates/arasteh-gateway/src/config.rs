@@ -20,10 +20,15 @@ pub struct Config {
 }
 
 fn env(name: &str) -> Option<String> {
-    std::env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
+    std::env::var(name)
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
 }
 fn flag(name: &str, default: bool) -> bool {
-    env(name).map(|v| matches!(v.to_lowercase().as_str(), "1" | "true" | "yes")).unwrap_or(default)
+    env(name)
+        .map(|v| matches!(v.to_lowercase().as_str(), "1" | "true" | "yes"))
+        .unwrap_or(default)
 }
 fn num<T: std::str::FromStr>(name: &str, default: T) -> T {
     env(name).and_then(|v| v.parse().ok()).unwrap_or(default)
@@ -38,18 +43,30 @@ impl Config {
         }
         Ok(Self {
             port: num("GATEWAY_PORT", 8080),
-            upstream: env("UPSTREAM_URL").unwrap_or_else(|| "http://127.0.0.1:3000".into()).trim_end_matches('/').to_string(),
-            static_dir: env("STATIC_DIR").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("dist")),
+            upstream: env("UPSTREAM_URL")
+                .unwrap_or_else(|| "http://127.0.0.1:3000".into())
+                .trim_end_matches('/')
+                .to_string(),
+            static_dir: env("STATIC_DIR")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("dist")),
             session_secret,
             redis_url: env("REDIS_URL"),
             database_url: env("DATABASE_URL"),
-            app_url: env("APP_URL").unwrap_or_default().trim_end_matches('/').to_string(),
+            app_url: env("APP_URL")
+                .unwrap_or_default()
+                .trim_end_matches('/')
+                .to_string(),
             is_prod,
             trust_xff: flag("TRUST_XFF", false),
             max_body_bytes: num("MAX_BODY_BYTES", 16 * 1024 * 1024),
             upstream_timeout: Duration::from_millis(num("UPSTREAM_TIMEOUT_MS", 30_000)),
             max_in_flight: num("MAX_IN_FLIGHT", 4096),
-            rate_scale: if is_prod { 1 } else { num("RATE_LIMIT_SCALE", 1u64).max(1) },
+            rate_scale: if is_prod {
+                1
+            } else {
+                num("RATE_LIMIT_SCALE", 1u64).max(1)
+            },
         })
     }
 

@@ -1,6 +1,6 @@
 # محیط تست بصری — React ← Rust gateway ← Node API
 
-این compose برای آزمون legacy gateway Rust است. سرویس Rust در این محیط هنوز از PostgreSQL محلی استفاده می‌کند. مسیر production سایت آراسته از Dockerfile اصلی، Node API، دیتابیس MySQL-compatible مدیریت‌شده و Redis مدیریت‌شده استفاده می‌کند.
+این compose برای آزمون gateway Rust است. gateway و Node API در این محیط از MySQL-compatible و Redis محلی استفاده می‌کنند؛ مسیر production سایت آراسته از Dockerfile اصلی، Node API، دیتابیس MySQL-compatible مدیریت‌شده و Redis مدیریت‌شده استفاده می‌کند.
 
 ## اجرا
 
@@ -30,6 +30,6 @@ docker compose -f docker-compose.rust.yml up --build
 
 ## تست‌ها
 
-`cd rust && cargo test` قرارداد gateway را بررسی می‌کند. تست‌های Node در مسیر production دیگر PostgreSQL embedded را راه‌اندازی نمی‌کنند. تست‌های migration و write باید با `manus-webdev-test` روی دیتابیس ایزوله اجرا شوند. جزئیات در `docs/MYSQL_MIGRATION.md` آمده است.
+`cd rust && cargo test` قرارداد gateway را بررسی می‌کند. تست‌های Node در مسیر production به دیتابیس embedded وابسته نیستند. تست‌های migration و write باید با `manus-webdev-test` روی دیتابیس ایزوله اجرا شوند. جزئیات در `docs/MYSQL_MIGRATION.md` آمده است.
 
 نقشهٔ معماری Rust: `docs/RUST_ARCHITECTURE.md` · اعداد سرعت: `docs/RUST_BENCHMARK.md`

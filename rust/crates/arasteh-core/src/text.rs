@@ -8,13 +8,21 @@ pub fn normalize_fa(input: &str) -> String {
         .filter_map(|c| match c {
             '\u{064A}' | '\u{0649}' => Some('\u{06CC}'),
             '\u{0643}' => Some('\u{06A9}'),
-            '\u{200B}'..='\u{200D}' | '\u{2060}' | '\u{FEFF}' | '\u{0640}' | '\u{064B}'..='\u{065F}' => None,
+            '\u{200B}'..='\u{200D}'
+            | '\u{2060}'
+            | '\u{FEFF}'
+            | '\u{0640}'
+            | '\u{064B}'..='\u{065F}' => None,
             '\u{06F0}'..='\u{06F9}' => char::from_digit(c as u32 - 0x06F0, 10),
             '\u{0660}'..='\u{0669}' => char::from_digit(c as u32 - 0x0660, 10),
             _ => Some(c),
         })
         .collect();
-    mapped.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+    mapped
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
 }
 
 /// Returns the banned terms present in `text` (only enforced for medical risk tier 3).
@@ -23,7 +31,14 @@ pub fn banned_hits<'a>(text: &str, banned: &'a [String], risk_tier: u8) -> Vec<&
         return vec![];
     }
     let n = normalize_fa(text);
-    banned.iter().filter(|t| { let t = normalize_fa(t); !t.is_empty() && n.contains(&t) }).map(String::as_str).collect()
+    banned
+        .iter()
+        .filter(|t| {
+            let t = normalize_fa(t);
+            !t.is_empty() && n.contains(&t)
+        })
+        .map(String::as_str)
+        .collect()
 }
 
 #[cfg(test)]

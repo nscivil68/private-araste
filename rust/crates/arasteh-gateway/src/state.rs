@@ -2,7 +2,7 @@ use crate::{config::Config, limiter::Limiter, metrics::Metrics};
 use arasteh_core::token::AccessVerifier;
 use moka::future::Cache;
 use redis::aio::ConnectionManager;
-use sqlx::PgPool;
+use sqlx::MySqlPool;
 use std::sync::Arc;
 use tokio::sync::Semaphore;
 
@@ -12,16 +12,16 @@ pub struct AppState {
     pub http: reqwest::Client,
     pub limiter: Arc<Limiter>,
     pub redis: Option<ConnectionManager>,
-    pub db: Option<PgPool>,
+    pub db: Option<MySqlPool>,
     pub verifier: Option<AccessVerifier>,
     pub metrics: Arc<Metrics>,
     pub in_flight: Arc<Semaphore>,
-    /// natively served, rarely-changing lists (cities, categories), invalidated by the PostgreSQL change feed
+    /// natively served, rarely-changing lists (cities, categories), invalidated by the Redis change feed
     pub cache: Cache<String, Arc<serde_json::Value>>,
 }
 
 impl AppState {
-    pub fn build(cfg: Config, redis: Option<ConnectionManager>, db: Option<PgPool>) -> Self {
+    pub fn build(cfg: Config, redis: Option<ConnectionManager>, db: Option<MySqlPool>) -> Self {
         let limiter = match &redis {
             Some(c) => Limiter::Redis(c.clone()),
             None => Limiter::memory(),
@@ -44,7 +44,10 @@ impl AppState {
             redis,
             db,
             metrics: Arc::new(Metrics::default()),
-            cache: Cache::builder().max_capacity(256).time_to_live(std::time::Duration::from_secs(60)).build(),
+            cache: Cache::builder()
+                .max_capacity(256)
+                .time_to_live(std::time::Duration::from_secs(60))
+                .build(),
         }
     }
 }

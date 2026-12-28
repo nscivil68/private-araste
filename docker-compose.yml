@@ -1,5 +1,5 @@
-# Production stack. Requires a .env (see .env.example). Postgres and Redis live on an INTERNAL network:
-# they have no route to the internet and publish no host ports.
+# Production stack. Requires a .env. DATABASE_URL must point to the managed MySQL-compatible database;
+# Redis is local and lives on an INTERNAL network with no published host port.
 name: arasteh
 
 x-hardening: &hardening
@@ -31,7 +31,6 @@ services:
       retries: 5
       start_period: 30s
     depends_on:
-      postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
 
   gateway:                                  # optional Rust edge:  docker compose --profile edge up -d
@@ -54,24 +53,6 @@ services:
     pids_limit: 256
     depends_on:
       app: { condition: service_healthy }
-
-  postgres:
-    <<: *hardening
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: arasteh
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
-      POSTGRES_DB: arasteh
-    networks: [backend]
-    volumes: ["pgdata:/var/lib/postgresql/data"]
-    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]   # required by the official image entrypoint
-    mem_limit: 2g
-    pids_limit: 512
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U arasteh -d arasteh"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
 
   redis:
     <<: *hardening
@@ -96,4 +77,3 @@ networks:
 
 volumes:
   arasteh-data:
-  pgdata:
