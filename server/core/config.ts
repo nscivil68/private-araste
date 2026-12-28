@@ -28,6 +28,7 @@ function list(name: string): string[] {
 }
 
 const problems: string[] = [];
+const warnings: string[] = [];
 
 let sessionSecret = (env.SESSION_SECRET || '').trim();
 if (!sessionSecret) {
@@ -55,8 +56,8 @@ if (isProd && seedDemoData && !bool('I_UNDERSTAND_DEMO_DATA_IN_PROD', false)) {
   problems.push('SEED_DEMO_DATA=true is forbidden in production (demo users/admins would be created).');
 }
 
-if (isProd && !(env.SMS_PROVIDER_URL || '').trim() && !bool('ALLOW_NO_SMS_IN_PROD', false)) {
-  problems.push('SMS_PROVIDER_URL / SMS_API_KEY are required in production (OTP login cannot work without SMS).');
+if (isProd && (!(env.SMS_PROVIDER_URL || '').trim() || !(env.SMS_API_KEY || '').trim())) {
+  warnings.push('SMS_PROVIDER_URL / SMS_API_KEY are not configured; OTP login is disabled until the SMS provider is added.');
 }
 if (isProd && paymentProvider === 'zarinpal' && !(env.ZARINPAL_MERCHANT_ID || '').trim()) {
   problems.push('ZARINPAL_MERCHANT_ID is required when PAYMENT_PROVIDER=zarinpal.');
@@ -70,6 +71,11 @@ if (problems.length > 0) {
   // eslint-disable-next-line no-console
   console.error(`\n[config] Refusing to start:\n - ${problems.join('\n - ')}\n`);
   process.exit(1);
+}
+
+if (warnings.length > 0) {
+  // SMS is an optional integration: the storefront and non-OTP flows remain available.
+  console.warn(`[config] Warnings:\n - ${warnings.join('\n - ')}\n`);
 }
 
 export const config = {
