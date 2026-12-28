@@ -1904,6 +1904,8 @@ function toPublicProviderCard(
     )
   ).map(toPublicStaffMember);
 
+  const engagement = store.data.providerEngagement.find((item) => item.providerId === p.id);
+
   return {
     id: p.id,
     slug: p.slug,
@@ -1942,7 +1944,38 @@ function toPublicProviderCard(
     staffCount: publicStaff.length,
     staff: publicStaff,
     stampCard: p.stampCard?.enabled ? p.stampCard : undefined,
+    engagement: engagement
+      ? {
+          shareCount: engagement.shareCount,
+          reachCount: engagement.reachCount,
+          viewCount: engagement.viewCount,
+          watchTimeSeconds: engagement.watchTimeSeconds,
+        }
+      : { shareCount: 0, reachCount: 0, viewCount: 0, watchTimeSeconds: 0 },
   };
+}
+
+function recordProviderEngagement(providerId: string, event: 'view' | 'share' | 'watch', watchSeconds = 0): void {
+  const now = new Date().toISOString();
+  const row = store.data.providerEngagement.find((item) => item.providerId === providerId);
+  const target = row || {
+    id: `pe-${crypto.randomUUID().slice(0, 8)}`,
+    providerId,
+    shareCount: 0,
+    reachCount: 0,
+    viewCount: 0,
+    watchTimeSeconds: 0,
+    updatedAt: now,
+  };
+  if (!row) store.data.providerEngagement.push(target);
+  if (event === 'view') target.viewCount += 1;
+  if (event === 'share') {
+    target.shareCount += 1;
+    target.reachCount += 1;
+  }
+  if (event === 'watch') target.watchTimeSeconds += Math.min(1800, Math.max(0, Math.round(watchSeconds)));
+  target.updatedAt = now;
+  store.save();
 }
 
 const PRIVILEGED_PLATFORM_ROLES: readonly UserRole[] = ['admin', 'support', 'finance', 'content_editor'];
@@ -3932,6 +3965,27 @@ export function createApiRouter() {
     res.json(body);
   });
 
+  router.post('/providers/:id/engagement', async (req, res) => {
+    const provider = store.data.providers.find((p) => p.id === req.params.id && p.isPublic && p.verificationStatus === 'approved');
+    if (!provider) return sendError(res, 404, 'PROVIDER_NOT_FOUND', 'ارائه‌دهنده مورد نظر یافت نشد.', (req as AuthedRequest).requestId);
+    const event = req.body?.event;
+    if (event !== 'view' && event !== 'share' && event !== 'watch') {
+      return sendError(res, 400, 'INVALID_ENGAGEMENT_EVENT', 'رویداد تعامل معتبر نیست.', (req as AuthedRequest).requestId);
+    }
+    const gate = await consume(`provider-engagement:${event}`, clientIp(req), 60_000, event === 'watch' ? 60 : 30);
+    if (!gate.allowed) return sendError(res, 429, 'RATE_LIMITED', 'تعداد رویدادهای تعامل بیش از حد مجاز است.', (req as AuthedRequest).requestId);
+    recordProviderEngagement(provider.id, event, Number(req.body?.watchSeconds) || 0);
+    const stats = store.data.providerEngagement.find((item) => item.providerId === provider.id)!;
+    return res.json({
+      engagement: {
+        shareCount: stats.shareCount,
+        reachCount: stats.reachCount,
+        viewCount: stats.viewCount,
+        watchTimeSeconds: stats.watchTimeSeconds,
+      },
+    });
+  });
+
   router.get('/providers/:idOrSlug', (req, res) => {
     const areq = req as AuthedRequest;
     const viewerGender = getEffectiveViewerGender(areq);
@@ -3947,6 +4001,7 @@ export function createApiRouter() {
       return sendError(res, 404, 'PROVIDER_NOT_FOUND', 'ارائه‌دهنده مورد نظر یافت نشد.', areq.requestId);
     }
 
+    recordProviderEngagement(provider.id, 'view');
     const card = toPublicProviderCard(provider, viewerGender);
     if (!card) {
       return sendError(
@@ -3991,6 +4046,7 @@ export function createApiRouter() {
 
     res.json({
       provider: card,
+      engagement: card.engagement,
       staff: card.staff || [],
       workingHours: provider.workingHours,
       serviceArea: provider.serviceArea,

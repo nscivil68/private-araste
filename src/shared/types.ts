@@ -272,6 +272,14 @@ export interface PublicProviderCard {
   staffCount?: number;
   staff?: PublicStaffMember[];
   stampCard?: StampCardConfig;
+  engagement?: ProviderEngagementStats;
+}
+
+export interface ProviderEngagementStats {
+  shareCount: number;
+  reachCount: number;
+  viewCount: number;
+  watchTimeSeconds: number;
 }
 
 export interface TreatmentPackage {

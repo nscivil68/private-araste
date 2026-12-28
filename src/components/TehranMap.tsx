@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type PointerEvent, type WheelEvent } from 'react';
-import { LocateFixed, MapPin, Navigation, Plus, Minus, RotateCcw } from 'lucide-react';
+import { Check, LocateFixed, MapPin, Navigation, Plus, Minus, RotateCcw, Share2 } from 'lucide-react';
+import { apiFetch } from '../lib/api';
 import type { GeoPoint, PublicProviderCard, ServiceArea } from '../shared/types';
 import { formatDistanceLabel, toPersianDigits } from '../shared/fa';
 
@@ -43,6 +44,23 @@ const LOCAL_MINOR_ROADS = [
   'M 104 408 Q 270 300 420 420 T 720 390 T 940 470',
 ];
 
+const LOCAL_STREET_LABELS = [
+  { label: 'آزادراه تهران–کرج', x: 145, y: 126, rotate: -4 },
+  { label: 'همت', x: 350, y: 226, rotate: 3 },
+  { label: 'حکیم', x: 660, y: 278, rotate: 4 },
+  { label: 'نیایش', x: 260, y: 346, rotate: 4 },
+  { label: 'چمران', x: 510, y: 190, rotate: 84 },
+  { label: 'ولیعصر', x: 700, y: 230, rotate: 82 },
+  { label: 'شریعتی', x: 838, y: 260, rotate: 80 },
+  { label: 'جلال آل‌احمد', x: 410, y: 472, rotate: 6 },
+  { label: 'انقلاب', x: 572, y: 355, rotate: 2 },
+  { label: 'مطهری', x: 790, y: 410, rotate: 5 },
+  { label: 'سعادت‌آباد', x: 150, y: 220, rotate: -2 },
+  { label: 'فرحزادی', x: 250, y: 300, rotate: 76 },
+  { label: 'پاسداران', x: 880, y: 370, rotate: 78 },
+  { label: 'یوسف‌آباد', x: 505, y: 300, rotate: 82 },
+];
+
 const PARKS = [
   { d: 'M 52 46 Q 118 16 188 52 L 206 116 Q 126 142 62 112 Z', label: 'پارک چیتگر', x: 128, y: 84 },
   { d: 'M 708 70 Q 770 42 844 76 L 872 142 Q 790 164 726 132 Z', label: 'پارک ملت', x: 790, y: 108 },
@@ -73,6 +91,7 @@ export function TehranMap({
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<MapPoint>({ x: 0, y: 0 });
+  const [sharedProviderId, setSharedProviderId] = useState<string | null>(null);
   const dragRef = useRef<{ pointerId: number; x: number; y: number; moved: boolean } | null>(null);
 
   const bounds = useMemo(() => {
@@ -152,6 +171,20 @@ export function TehranMap({
     setPan({ x: 0, y: 0 });
   };
 
+  const shareProvider = async (provider: PublicProviderCard) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('provider', provider.slug);
+    try {
+      if (navigator.share) await navigator.share({ title: provider.displayName, text: `مشاهدهٔ ${provider.displayName} در آراسته`, url: url.toString() });
+      else await navigator.clipboard?.writeText(url.toString());
+      void apiFetch(`/providers/${encodeURIComponent(provider.id)}/engagement`, { method: 'POST', body: JSON.stringify({ event: 'share' }) });
+      setSharedProviderId(provider.id);
+      window.setTimeout(() => setSharedProviderId(null), 2200);
+    } catch {
+      // User cancellation is intentionally silent.
+    }
+  };
+
   return (
     <div className={`relative w-full overflow-hidden rounded-2xl border border-[var(--line)] bg-[#E9F0F2] dark:bg-[#111923] ${heightClass}`}>
       <svg
@@ -194,6 +227,11 @@ export function TehranMap({
           {LOCAL_ROADS.map((d, idx) => <path key={`road-line-${idx}`} d={d} fill="none" stroke={idx % 3 === 0 ? '#C8D3D8' : '#D8E0E3'} strokeWidth={idx % 3 === 0 ? 8 : 5} strokeLinecap="round" />)}
           {LOCAL_MINOR_ROADS.map((d, idx) => <path key={`minor-${idx}`} d={d} fill="none" stroke="#FFFFFF" strokeWidth="7" strokeLinecap="round" opacity="0.85" />)}
           {LOCAL_MINOR_ROADS.map((d, idx) => <path key={`minor-line-${idx}`} d={d} fill="none" stroke="#D2DDE1" strokeWidth="3" strokeLinecap="round" />)}
+          {LOCAL_STREET_LABELS.map((street) => {
+            const pt = toGeo(street.x / MAP_WIDTH, street.y / MAP_HEIGHT);
+            const { x, y } = toXY(pt);
+            return <text key={street.label} x={x} y={y} transform={`rotate(${street.rotate} ${x} ${y})`} textAnchor="middle" className="pointer-events-none fill-[#53666E] dark:fill-[#B8C8CE] text-[11px] font-semibold" opacity="0.86">{street.label}</text>;
+          })}
 
           {LANDMARKS.map((lm) => {
             const { x, y } = toXY(lm);
@@ -249,7 +287,7 @@ export function TehranMap({
       {selectedProviderId && (() => {
         const sel = providers.find((p) => p.id === selectedProviderId);
         if (!sel) return null;
-        return <div className="absolute start-3 top-20 max-w-xs rounded-xl border border-[var(--line)] bg-[var(--card)]/95 p-3 shadow-lg backdrop-blur-md"><div className="truncate text-sm font-semibold text-[var(--ink)]">{sel.displayName}</div><div className="mt-1 flex items-center gap-1.5 text-xs text-[var(--mut)]"><span>{sel.neighborhood}</span>{sel.distanceM !== undefined && <><span aria-hidden="true">·</span><span className="tabular-nums">{formatDistanceLabel(sel.distanceM)}</span></>}<span aria-hidden="true">·</span><span className="tabular-nums text-[var(--ink)]">★ {toPersianDigits(sel.ratingAvg.toFixed(1))}</span></div>{sel.isFuzzyLocation && <p className="mt-1 text-[11px] text-[var(--mut)]">موقعیت حدودی سرویس‌دهنده سیار</p>}</div>;
+        return <div className="absolute start-3 top-20 max-w-xs rounded-xl border border-[var(--line)] bg-[var(--card)]/95 p-3 shadow-lg backdrop-blur-md"><div className="truncate text-sm font-semibold text-[var(--ink)]">{sel.displayName}</div><div className="mt-1 flex items-center gap-1.5 text-xs text-[var(--mut)]"><span>{sel.neighborhood}</span>{sel.distanceM !== undefined && <><span aria-hidden="true">·</span><span className="tabular-nums">{formatDistanceLabel(sel.distanceM)}</span></>}<span aria-hidden="true">·</span><span className="tabular-nums text-[var(--ink)]">★ {toPersianDigits(sel.ratingAvg.toFixed(1))}</span></div>{sel.engagement && <div className="mt-2 flex flex-wrap gap-x-2 gap-y-1 text-[11px] text-[var(--mut)]"><span>اشتراک {toPersianDigits(sel.engagement.shareCount)}</span><span>ریچ {toPersianDigits(sel.engagement.reachCount)}</span></div>}<button type="button" onClick={() => void shareProvider(sel)} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] px-2.5 py-1.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface)]">{sharedProviderId === sel.id ? <Check className="h-3.5 w-3.5 text-[#14723B]" /> : <Share2 className="h-3.5 w-3.5" />}<span>{sharedProviderId === sel.id ? 'لینک آمادهٔ اشتراک' : 'اشتراک سالن'}</span></button>{sel.isFuzzyLocation && <p className="mt-1 text-[11px] text-[var(--mut)]">موقعیت حدودی سرویس‌دهنده سیار</p>}</div>;
       })()}
     </div>
   );

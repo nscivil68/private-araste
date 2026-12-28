@@ -50,6 +50,8 @@ Provider portfolio and story media uses the authenticated `/provider/mine/media`
 
 The site is intentionally configured with explicit publication rather than auto-publish. A checkpoint is pushed to the canonical `main` branch before publication.
 
+Map cartography is bundled local vector data: the React map renders roads, named streets, alleys and neighborhoods without tile, geocoder or map-provider requests. Provider engagement is a durable state collection synchronized through the existing MySQL-compatible document layer; public profile and discovery cards expose bounded share, reach, view and watch-time counters, while the event endpoint applies IP-based rate limits.
+
 ## Design direction
 
 The existing Arasteh visual language is retained rather than replaced. It is a low-probability choice of **Persian service marketplace with tactile editorial commerce** (estimated probability 0.07), with **quiet clinical utility** (0.04) and **generic SaaS dashboard minimalism** (0.02) as rejected alternatives.

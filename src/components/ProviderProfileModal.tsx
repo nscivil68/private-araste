@@ -103,6 +103,7 @@ interface ProviderDetailResponse {
   ratingBreakdown?: Record<1 | 2 | 3 | 4 | 5, number>;
   upcomingPromos?: UpcomingPromo[];
   todayClosedOverride?: boolean;
+  engagement?: PublicProviderCard['engagement'];
 }
 
 type ProfileTab = 'overview' | 'services' | 'staff' | 'portfolio' | 'reviews' | 'location';
@@ -330,6 +331,7 @@ export function ProviderProfileModal({
       setStoryProgress(Math.min(100, ((Date.now() - startedAt) / 5000) * 100));
     }, 50);
     const advance = window.setTimeout(() => {
+      void apiFetch(`/providers/${encodeURIComponent(data.provider.id)}/engagement`, { method: 'POST', body: JSON.stringify({ event: 'watch', watchSeconds: 5 }) });
       setStoryViewerIndex((current) => {
         if (current === null) return null;
         return current + 1 < (data.stories || []).length ? current + 1 : null;
@@ -429,8 +431,13 @@ export function ProviderProfileModal({
   };
 
   const handleShare = async () => {
+    if (!data) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('provider', data.provider.slug);
     try {
-      await navigator.clipboard?.writeText(window.location.href);
+      if (navigator.share) await navigator.share({ title: data.provider.displayName, text: `مشاهدهٔ ${data.provider.displayName} در آراسته`, url: url.toString() });
+      else await navigator.clipboard?.writeText(url.toString());
+      void apiFetch(`/providers/${encodeURIComponent(data.provider.id)}/engagement`, { method: 'POST', body: JSON.stringify({ event: 'share' }) });
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
     } catch {
@@ -1382,6 +1389,7 @@ export function ProviderProfileModal({
                       ),
                       SlotProviderKpis: () => (
                   /* 4-Column Trust & Performance KPI Strip */
+                  <>
                   <section
                     aria-label="شاخص‌های اعتماد و عملکرد مرکز"
                     className="grid grid-cols-2 sm:grid-cols-4 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)]"
@@ -1441,6 +1449,13 @@ export function ProviderProfileModal({
                       </div>
                     </div>
                   </section>
+                  <section aria-label="آمار دیده‌شدن و اشتراک‌گذاری" className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)]/60 p-3 text-xs">
+                    <div><div className="text-[var(--mut)]">اشتراک‌گذاری</div><div className="mt-1 text-lg font-extrabold tabular-nums text-[var(--ink)]">{toPersianDigits(data.engagement?.shareCount ?? data.provider.engagement?.shareCount ?? 0)}</div></div>
+                    <div><div className="text-[var(--mut)]">ریچ مردمی</div><div className="mt-1 text-lg font-extrabold tabular-nums text-[var(--ink)]">{toPersianDigits(data.engagement?.reachCount ?? data.provider.engagement?.reachCount ?? 0)}</div></div>
+                    <div><div className="text-[var(--mut)]">مشاهده پروفایل</div><div className="mt-1 text-lg font-extrabold tabular-nums text-[var(--ink)]">{toPersianDigits(data.engagement?.viewCount ?? data.provider.engagement?.viewCount ?? 0)}</div></div>
+                    <div><div className="text-[var(--mut)]">واچ‌تایم استوری</div><div className="mt-1 text-lg font-extrabold tabular-nums text-[var(--ink)]">{toPersianDigits(Math.round((data.engagement?.watchTimeSeconds ?? data.provider.engagement?.watchTimeSeconds ?? 0) / 60))} دقیقه</div></div>
+                  </section>
+                  </>
 
                       ),
                       SlotProviderTabs: () => (

@@ -36,5 +36,7 @@ Required production values are `DATABASE_URL`, `REDIS_URL`, `SESSION_SECRET` and
 - For the documented read-only one-million-virtual-user workload, the production-like four-worker topology must keep error rate below 0.1% at 500 active connections; write-heavy and one-million-simultaneous-connection capacity require separate staging tests.
 - Provider owners must be able to select and upload PNG/JPG/WebP images or MP4/MOV/WebM videos directly from the provider workspace, publish them as portfolio items or 24-hour stories, preview videos in the workspace and see active stories on the public provider profile.
 - Provider media uploads must be magic-byte validated, limited to 50 MB per file, stored under a safe generated filename and served with media-appropriate MIME headers; story content expires from public view after 24 hours.
+- The independent in-app map must expose local street, alley and neighborhood labels from bundled vector data without runtime map-provider APIs. A salon or selected map point must produce a shareable deep link for Web Share or clipboard fallback.
+- Public salon cards and profiles must show durable engagement metrics for share count, estimated reach, profile views and story watch time. Engagement events must be rate-limited and persisted through the existing store/database sync layer.
 - The project has a committed `app.config.ts` logo asset and a canonical `main` checkpoint.
 - Publication is explicit and the final public URL is reported only after publication succeeds.

@@ -27,6 +27,7 @@ import type {
   Product,
   ProductInquiry,
   ProviderCustomerOffer,
+  ProviderEngagementStats,
   ProviderProfile,
   ProviderService,
   ProviderStaff,
@@ -73,6 +74,7 @@ export interface DatabaseState {
   inquiries: ProductInquiry[];
   favorites: { userId: string; targetType: 'provider' | 'product'; targetId: string }[];
   contactViews: { id: string; providerId: string; viewerUserId: string; createdAt: string }[];
+  providerEngagement: { id: string; providerId: string; shareCount: number; reachCount: number; viewCount: number; watchTimeSeconds: number; updatedAt: string }[];
   plans: SubscriptionPlan[];
   subscriptions: Subscription[];
   placements: AdPlacement[];
@@ -2240,7 +2242,7 @@ function createSeedState(): DatabaseState {
     products,
     inquiries: [],
     favorites: [{ userId: 'u-customer-f', targetType: 'provider', targetId: 'prov-1' }],
-    contactViews: [],
+    contactViews: [], providerEngagement: [],
     plans,
     subscriptions,
     placements,
@@ -3308,7 +3310,7 @@ function createProductionSeed(): DatabaseState {
   const demo = createSeedState();
   const empty: Partial<DatabaseState> = {
     users: [], providers: [], services: [], packages: [], portfolio: [], bookings: [], reviews: [],
-    sellers: [], products: [], inquiries: [], favorites: [], contactViews: [], subscriptions: [],
+    sellers: [], products: [], inquiries: [], favorites: [], contactViews: [], providerEngagement: [], subscriptions: [],
     campaigns: [], adDailyStats: [], verifications: [], notifications: [], platformTransactions: [],
     auditLogs: [], appLogs: [], idempotencyKeys: {}, staff: [], ledger: [], salonClients: [],
     clientPackages: [], inventory: [], inventoryMovements: [], payrollAdjustments: [],

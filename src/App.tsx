@@ -214,7 +214,10 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [activeBooking, setActiveBooking] = useState<Booking | null>(null);
   const [activeBookingsCount, setActiveBookingsCount] = useState(0);
-  const [profileSlug, setProfileSlug] = useState<string | null>(null);
+  const [profileSlug, setProfileSlug] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return new URLSearchParams(window.location.search).get('provider');
+  });
   const [profileInitialStaffId, setProfileInitialStaffId] = useState<string | null>(null);
   const [adminInitialSection, setAdminInitialSection] = useState<StudioSection | undefined>(undefined);
   const [adminInitialTarget, setAdminInitialTarget] = useState<string | undefined>(undefined);
