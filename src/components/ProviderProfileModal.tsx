@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   ChevronLeft,
+  ChevronRight,
   Clock,
   ExternalLink,
   Gift,
@@ -20,6 +21,7 @@ import {
   Star,
   Tag,
   Users,
+  X,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { isSafeMediaUrl } from '../lib/studioHelpers';
@@ -226,6 +228,8 @@ export function ProviderProfileModal({
   const [selectedStaffId, setSelectedStaffId] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<{ items: LightboxItem[]; index: number } | null>(null);
   const [mobileHeroIndex, setMobileHeroIndex] = useState(0);
+  const [storyViewerIndex, setStoryViewerIndex] = useState<number | null>(null);
+  const [storyProgress, setStoryProgress] = useState(0);
   const [copied, setCopied] = useState(false);
 
   // Contact reveal
@@ -252,6 +256,8 @@ export function ProviderProfileModal({
     setTab('overview');
     setSelectedStaffId(null);
     setLightbox(null);
+    setStoryViewerIndex(null);
+    setStoryProgress(0);
     setRevealedPhone(null);
     setContactError(null);
     setMobileHeroIndex(0);
@@ -300,9 +306,9 @@ export function ProviderProfileModal({
     scrollRef.current?.scrollTo({ top: 0 });
   }, [selectedStaffId]);
 
-  // Unified ESC: lightbox handles its own ESC first; then exit specialist; then close modal
+  // Unified ESC: lightbox and story viewer handle their own ESC first; then exit specialist; then close modal
   useEffect(() => {
-    if (lightbox) return;
+    if (lightbox || storyViewerIndex !== null) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.preventDefault();
@@ -314,7 +320,41 @@ export function ProviderProfileModal({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [lightbox, selectedStaffId, onClose]);
+  }, [lightbox, storyViewerIndex, selectedStaffId, onClose]);
+
+  useEffect(() => {
+    if (storyViewerIndex === null || !data?.stories?.[storyViewerIndex]) return;
+    setStoryProgress(0);
+    const startedAt = Date.now();
+    const tick = window.setInterval(() => {
+      setStoryProgress(Math.min(100, ((Date.now() - startedAt) / 5000) * 100));
+    }, 50);
+    const advance = window.setTimeout(() => {
+      setStoryViewerIndex((current) => {
+        if (current === null) return null;
+        return current + 1 < (data.stories || []).length ? current + 1 : null;
+      });
+    }, 5000);
+    return () => {
+      window.clearInterval(tick);
+      window.clearTimeout(advance);
+    };
+  }, [storyViewerIndex, data]);
+
+  useEffect(() => {
+    if (storyViewerIndex === null) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowLeft') {
+        setStoryViewerIndex((current) => (current === null ? null : current + 1 < (data?.stories || []).length ? current + 1 : null));
+      } else if (event.key === 'ArrowRight') {
+        setStoryViewerIndex((current) => (current === null ? null : current > 0 ? current - 1 : null));
+      } else if (event.key === 'Escape') {
+        setStoryViewerIndex(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [storyViewerIndex, data]);
 
   const staffList: PublicStaffMember[] = useMemo(
     () => data?.staff || data?.provider.staff || [],
@@ -328,6 +368,11 @@ export function ProviderProfileModal({
 
   const openSpecialist = useCallback((staffId: string) => {
     setSelectedStaffId(staffId);
+  }, []);
+
+  const openStory = useCallback((index: number) => {
+    setStoryViewerIndex(index);
+    setStoryProgress(0);
   }, []);
 
   const openLightbox = useCallback((items: LightboxItem[], startIndex: number) => {
@@ -1555,8 +1600,8 @@ export function ProviderProfileModal({
                             <span className="text-[11px] text-[var(--mut)]">محتوای ۲۴ ساعت اخیر</span>
                           </div>
                           <div className="flex gap-3 overflow-x-auto pb-1">
-                            {(data.stories || []).map((story) => (
-                              <div key={story.id} className="w-[88px] shrink-0 text-center">
+                            {(data.stories || []).map((story, storyIndex) => (
+                              <button key={story.id} type="button" onClick={() => openStory(storyIndex)} className="w-[88px] shrink-0 text-center">
                                 <div className="rounded-full bg-gradient-to-br from-[#F59E0B] via-[#E8457F] to-[#7C3AED] p-[3px]">
                                   {story.mediaKind === 'video' ? (
                                     <video src={story.imageUrl} muted playsInline preload="metadata" className="h-[82px] w-[82px] rounded-full border-2 border-[var(--card)] bg-black object-cover" />
@@ -1565,7 +1610,7 @@ export function ProviderProfileModal({
                                   )}
                                 </div>
                                 <div className="mt-1 truncate text-[10px] font-bold text-[var(--ink)]">{story.title}</div>
-                              </div>
+                              </button>
                             ))}
                           </div>
                         </section>
@@ -2307,6 +2352,74 @@ export function ProviderProfileModal({
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {storyViewerIndex !== null && data?.stories?.[storyViewerIndex] && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-0 sm:p-5"
+          role="dialog"
+          aria-modal="true"
+          aria-label="نمایش استوری"
+          onClick={() => setStoryViewerIndex(null)}
+        >
+          <div className="relative h-full w-full max-w-md overflow-hidden bg-[#111] sm:h-[min(760px,calc(100vh-40px))] sm:rounded-3xl" onClick={(event) => event.stopPropagation()}>
+            <div className="absolute inset-x-3 top-3 z-20 flex gap-1.5">
+              {(data.stories || []).map((story, index) => (
+                <span key={story.id} className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
+                  <span
+                    className="block h-full rounded-full bg-white transition-[width] duration-75"
+                    style={{ width: index < storyViewerIndex ? '100%' : index === storyViewerIndex ? `${storyProgress}%` : '0%' }}
+                  />
+                </span>
+              ))}
+            </div>
+            <div className="absolute inset-x-4 top-7 z-20 flex items-center justify-between gap-3 text-white">
+              <button
+                type="button"
+                onClick={() => setStoryViewerIndex(null)}
+                className="flex min-w-0 items-center gap-2 rounded-full bg-black/35 px-2 py-1.5 text-start backdrop-blur-sm"
+                aria-label="رفتن به پروفایل سرویس‌دهنده"
+              >
+                <img src={data.provider.avatarUrl} alt="" className="h-8 w-8 rounded-full border border-white/60 object-cover" />
+                <span className="max-w-[190px] truncate text-xs font-extrabold">{data.provider.displayName}</span>
+              </button>
+              <button type="button" onClick={() => setStoryViewerIndex(null)} aria-label="بستن استوری" className="flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {data.stories[storyViewerIndex].mediaKind === 'video' ? (
+              <video src={data.stories[storyViewerIndex].imageUrl} autoPlay muted playsInline className="h-full w-full object-cover" />
+            ) : (
+              <img src={data.stories[storyViewerIndex].imageUrl} alt={data.stories[storyViewerIndex].title} className="h-full w-full object-cover" />
+            )}
+
+            <button
+              type="button"
+              aria-label="استوری قبلی"
+              onClick={() => setStoryViewerIndex((current) => (current === null ? null : current > 0 ? current - 1 : null))}
+              className="absolute end-3 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm"
+            >
+              <ChevronRight className="h-6 w-6" />
+            </button>
+            <button
+              type="button"
+              aria-label="استوری بعدی"
+              onClick={() => setStoryViewerIndex((current) => (current === null ? null : current + 1 < (data.stories || []).length ? current + 1 : null))}
+              className="absolute start-3 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm"
+            >
+              <ChevronLeft className="h-6 w-6" />
+            </button>
+
+            <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/90 via-black/45 to-transparent p-5 pt-20 text-white">
+              <button type="button" onClick={() => setStoryViewerIndex(null)} className="text-start">
+                <div className="text-base font-extrabold">{data.stories[storyViewerIndex].title}</div>
+                {data.stories[storyViewerIndex].caption && <p className="mt-1 text-xs leading-6 text-white/80">{data.stories[storyViewerIndex].caption}</p>}
+                <span className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-[#99F6E4]">مشاهده پروفایل {data.provider.displayName} <ArrowRight className="h-3.5 w-3.5" /></span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
