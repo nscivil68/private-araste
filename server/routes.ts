@@ -1905,6 +1905,7 @@ function toPublicProviderCard(
   ).map(toPublicStaffMember);
 
   const engagement = store.data.providerEngagement.find((item) => item.providerId === p.id);
+  const activeLinks = Array.isArray(p.links) ? p.links.filter((l) => l.isActive) : [];
 
   return {
     id: p.id,
@@ -1940,7 +1941,7 @@ function toPublicProviderCard(
     isSponsored: Boolean(sponsoredCampaign),
     campaignId: sponsoredCampaign?.id,
     services: visibleServices,
-    links: p.links.filter((l) => l.isActive),
+    links: activeLinks,
     staffCount: publicStaff.length,
     staff: publicStaff,
     stampCard: p.stampCard?.enabled ? p.stampCard : undefined,

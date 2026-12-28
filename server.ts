@@ -73,7 +73,16 @@ async function bootstrap() {
   const distPath = path.resolve(process.cwd(), 'dist');
   if (!config.isProd || !fs.existsSync(distPath)) {
     const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({ server: { middlewareMode: true }, appType: 'spa' });
+    const vite = await createViteServer({
+      server: {
+        middlewareMode: true,
+        // The WebDev Preview proxy does not forward Vite's websocket endpoint.
+        // Keep the browser on the stable HTTP preview surface instead of emitting
+        // a client that repeatedly fails to connect to HMR.
+        hmr: process.env.DISABLE_HMR === 'true' ? false : undefined,
+      },
+      appType: 'spa',
+    });
     app.use(vite.middlewares);
   } else {
     app.use(

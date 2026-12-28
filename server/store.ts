@@ -3371,6 +3371,7 @@ class ArastehStore {
           const fallbackSeed = createSeedState();
           if (!parsed.userSecurity || typeof parsed.userSecurity !== 'object') parsed.userSecurity = {};
           if (!Array.isArray(parsed.payments)) parsed.payments = [];
+          if (!Array.isArray(parsed.providerEngagement)) parsed.providerEngagement = fallbackSeed.providerEngagement;
           if (!Array.isArray(parsed.staff)) parsed.staff = fallbackSeed.staff;
           if (!Array.isArray(parsed.ledger)) parsed.ledger = fallbackSeed.ledger;
           if (!Array.isArray(parsed.salonClients)) parsed.salonClients = fallbackSeed.salonClients;
