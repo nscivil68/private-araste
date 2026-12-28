@@ -34,5 +34,7 @@ Required production values are `DATABASE_URL`, `REDIS_URL`, `SESSION_SECRET` and
 - Ordinary sync inserts, updates and deletes publish Redis change events.
 - Production must use bounded multi-worker execution and CDN-compatible caching for public read traffic; a Rust load generator must measure defined workloads without creating unbounded local tasks.
 - For the documented read-only one-million-virtual-user workload, the production-like four-worker topology must keep error rate below 0.1% at 500 active connections; write-heavy and one-million-simultaneous-connection capacity require separate staging tests.
+- Provider owners must be able to select and upload PNG/JPG/WebP images or MP4/MOV/WebM videos directly from the provider workspace, publish them as portfolio items or 24-hour stories, preview videos in the workspace and see active stories on the public provider profile.
+- Provider media uploads must be magic-byte validated, limited to 50 MB per file, stored under a safe generated filename and served with media-appropriate MIME headers; story content expires from public view after 24 hours.
 - The project has a committed `app.config.ts` logo asset and a canonical `main` checkpoint.
 - Publication is explicit and the final public URL is reported only after publication succeeds.

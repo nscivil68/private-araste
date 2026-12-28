@@ -138,6 +138,8 @@ export interface PortfolioItem {
   isHiddenByPolicy: boolean;
   mediaKind: 'image' | 'video';
   durationSec?: number;
+  placement?: 'portfolio' | 'story';
+  expiresAt?: string;
   createdAt?: string;
 }
 

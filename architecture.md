@@ -46,6 +46,8 @@ In production, the Node entrypoint uses up to four cluster workers, selected by 
 
 The Rust `arasteh-loadtest` crate provides bounded-worker load generation and JSON percentile output. The one-million virtual-user result and its limits are recorded in `docs/SCALE_TEST.md`; it is a capacity measurement for a defined read-only workload, not a guarantee of one million simultaneous TCP connections.
 
+Provider portfolio and story media uses the authenticated `/provider/mine/media` raw-binary endpoint. The server validates image/video magic bytes, caps each upload at 50 MB, writes it with a generated UUID filename under the configured uploads volume and serves it through the safe `/api/v1/media/:filename` route. A portfolio document stores the media URL and kind; a story uses the same document shape with `placement: story` and an `expiresAt` 24 hours after publication. Public provider responses exclude expired stories and render images or native video players without exposing filesystem paths.
+
 The site is intentionally configured with explicit publication rather than auto-publish. A checkpoint is pushed to the canonical `main` branch before publication.
 
 ## Design direction

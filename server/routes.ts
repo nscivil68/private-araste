@@ -32,6 +32,7 @@ import type {
   PayrollLedgerKind,
   PlatformTransaction,
   PlatformTxKind,
+  PortfolioItem,
   ProviderCustomerOffer,
   ProviderDayOverride,
   ProviderProfile,
@@ -370,8 +371,9 @@ const ALLOWED_TILE_ICONS = new Set([
 
 // Uploads live on the persistent DATA_DIR volume (the container root filesystem is read-only in production).
 const STUDIO_UPLOADS_DIR = path.join(config.dataDir ? path.resolve(config.dataDir) : path.resolve(process.cwd(), '.data'), 'uploads');
-const SAFE_MEDIA_FILENAME_RE = /^[a-f0-9-]{36}\.(png|jpg|webp)$/;
+const SAFE_MEDIA_FILENAME_RE = /^[a-f0-9-]{36}\.(png|jpg|webp|mp4|webm|mov)$/;
 const MAX_STUDIO_UPLOAD_BYTES = 2 * 1024 * 1024;
+const MAX_PROVIDER_MEDIA_UPLOAD_BYTES = 50 * 1024 * 1024;
 const MAX_CMS_DEPTH = 4;
 const MAX_CMS_NODES = 160;
 
@@ -400,6 +402,23 @@ function detectSafeImageType(buf: Buffer): { ext: 'png' | 'jpg' | 'webp'; mime: 
     buf.subarray(8, 12).toString('ascii') === 'WEBP'
   ) {
     return { ext: 'webp', mime: 'image/webp' };
+  }
+  return null;
+}
+
+function detectSafeProviderMediaType(
+  buf: Buffer,
+  declaredMime = ''
+): { ext: 'png' | 'jpg' | 'webp' | 'mp4' | 'webm' | 'mov'; mime: string; mediaKind: 'image' | 'video' } | null {
+  const image = detectSafeImageType(buf);
+  if (image) return { ...image, mediaKind: 'image' };
+  if (buf.length >= 12 && buf.subarray(4, 8).toString('ascii') === 'ftyp') {
+    const brand = buf.subarray(8, 12).toString('ascii');
+    const isMov = brand === 'qt  ' || declaredMime === 'video/quicktime';
+    return { ext: isMov ? 'mov' : 'mp4', mime: isMov ? 'video/quicktime' : 'video/mp4', mediaKind: 'video' };
+  }
+  if (buf.length >= 4 && buf.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))) {
+    return { ext: 'webm', mime: 'video/webm', mediaKind: 'video' };
   }
   return null;
 }
@@ -3788,7 +3807,7 @@ export function createApiRouter() {
       return res.status(404).json({ error: 'NOT_FOUND' });
     }
     const ext = path.extname(name).toLowerCase();
-    const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+    const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : ext === '.jpg' ? 'image/jpeg' : ext === '.webm' ? 'video/webm' : ext === '.mov' ? 'video/quicktime' : 'video/mp4';
     res.setHeader('Content-Type', mime);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
@@ -3940,7 +3959,12 @@ export function createApiRouter() {
     }
 
     // Filter portfolio items: enforce isHiddenByPolicy (e.g. Tier 3 forbid_before_after)
-    const portfolio = store.data.portfolio.filter((pf) => pf.providerId === provider.id && !pf.isHiddenByPolicy);
+    const portfolio = store.data.portfolio.filter(
+      (pf) => pf.providerId === provider.id && pf.placement !== 'story' && !pf.isHiddenByPolicy
+    );
+    const stories = store.data.portfolio.filter(
+      (pf) => pf.providerId === provider.id && pf.placement === 'story' && !pf.isHiddenByPolicy && (!pf.expiresAt || pf.expiresAt > getTrustedNowIso())
+    );
     const reviews = store.data.reviews
       .filter((r) => r.providerId === provider.id && r.status === 'published')
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -3973,6 +3997,7 @@ export function createApiRouter() {
       socialPosts: provider.socialPosts,
       contactVisibility: provider.contactVisibility,
       portfolio,
+      stories,
       reviews,
       packages,
       ratingBreakdown,
@@ -4964,7 +4989,8 @@ export function createApiRouter() {
       return res.json({ provider: null, plans: store.data.plans, promoEndDate: store.data.settings.promoEndDate });
     }
     const services = store.data.services.filter((s) => s.providerId === provider.id);
-    const portfolio = store.data.portfolio.filter((pf) => pf.providerId === provider.id);
+    const portfolio = store.data.portfolio.filter((pf) => pf.providerId === provider.id && pf.placement !== 'story');
+    const stories = store.data.portfolio.filter((pf) => pf.providerId === provider.id && pf.placement === 'story');
     const bookings = store.data.bookings.filter((b) => b.providerId === provider.id);
     const reviews = store.data.reviews.filter((r) => r.providerId === provider.id);
     const subscription = store.data.subscriptions.find((s) => s.subjectId === provider.id);
@@ -5066,6 +5092,7 @@ export function createApiRouter() {
       provider,
       services,
       portfolio,
+      stories,
       bookings,
       reviews,
       subscription,
@@ -7547,6 +7574,47 @@ ${complianceRule}
     res.json({ serviceArea: provider.serviceArea });
   });
 
+  router.post(
+    '/provider/mine/media',
+    requireAuth(['provider_owner', 'admin']),
+    express.raw({ type: ['image/png', 'image/jpeg', 'image/webp', 'video/mp4', 'video/webm', 'video/quicktime'], limit: '50mb' }),
+    (req, res) => {
+      const areq = req as AuthedRequest;
+      const provider = getProviderForOwner(areq.user!);
+      if (!provider) return sendError(res, 404, 'NOT_FOUND', 'پروفایل سرویس‌دهنده یافت نشد.', areq.requestId);
+      const buf = req.body;
+      if (!Buffer.isBuffer(buf) || buf.length === 0) {
+        return sendError(res, 400, 'EMPTY_FILE', 'فایل خالی است. یک عکس یا ویدیوی معتبر انتخاب کنید.', areq.requestId);
+      }
+      if (buf.length > MAX_PROVIDER_MEDIA_UPLOAD_BYTES) {
+        return sendError(res, 413, 'FILE_TOO_LARGE', 'حداکثر حجم هر عکس یا ویدیو ۵۰ مگابایت است.', areq.requestId);
+      }
+      const detected = detectSafeProviderMediaType(buf, req.header('content-type') || '');
+      if (!detected) {
+        return sendError(res, 400, 'INVALID_MEDIA', 'فرمت فایل پشتیبانی نمی‌شود. PNG، JPG، WebP، MP4، MOV یا WebM انتخاب کنید.', areq.requestId);
+      }
+      fs.mkdirSync(STUDIO_UPLOADS_DIR, { recursive: true });
+      const id = crypto.randomUUID();
+      const filename = `${id}.${detected.ext}`;
+      const targetPath = path.resolve(STUDIO_UPLOADS_DIR, filename);
+      if (!targetPath.startsWith(STUDIO_UPLOADS_DIR + path.sep)) {
+        return sendError(res, 400, 'INVALID_PATH', 'مسیر ذخیره نامعتبر است.', areq.requestId);
+      }
+      fs.writeFileSync(targetPath, buf);
+      addAudit(areq.user!.id, 'provider', 'provider.media.uploaded', 'provider_media', id, { mime: detected.mime, size: buf.length, mediaKind: detected.mediaKind }, areq.requestId);
+      res.status(201).json({
+        media: {
+          id,
+          filename,
+          url: `/api/v1/media/${filename}`,
+          mime: detected.mime,
+          mediaKind: detected.mediaKind,
+          size: buf.length,
+        },
+      });
+    }
+  );
+
   router.post('/provider/mine/portfolio', requireAuth(['provider_owner', 'admin']), (req, res) => {
     const areq = req as AuthedRequest;
     const provider = store.data.providers.find((p) => p.ownerUserId === areq.user!.id);
@@ -7573,6 +7641,7 @@ ${complianceRule}
     }
 
     const isBeforeAfter = Boolean(req.body?.isBeforeAfter);
+    const placement: PortfolioItem['placement'] = req.body?.placement === 'story' ? 'story' : 'portfolio';
     const service = store.data.services.find((s) => s.id === req.body?.serviceId && s.providerId === provider.id);
     const staffMember = req.body?.staffId
       ? store.data.staff.find(
@@ -7581,10 +7650,11 @@ ${complianceRule}
       : undefined;
     const st = service ? store.data.serviceTypes.find((t) => t.id === service.serviceTypeId) : undefined;
     const forbidBeforeAfter = Boolean(st?.adRules?.forbidBeforeAfter || provider.maxRiskTier === 3);
-    const safeImageUrl =
-      typeof req.body?.imageUrl === 'string' && req.body.imageUrl.trim()
-        ? sanitizeStudioImageUrl(req.body.imageUrl) || '/src/assets/images/portfolio_hydrafacial_glow_1797497276666.jpg'
-        : '/src/assets/images/portfolio_hydrafacial_glow_1797497276666.jpg';
+    const submittedMediaUrl = String(req.body?.mediaUrl || req.body?.imageUrl || '').trim();
+    const safeMediaUrl = /^\/api\/v1\/media\/[a-f0-9-]{36}\.(png|jpg|webp|mp4|webm|mov)$/.test(submittedMediaUrl)
+      ? submittedMediaUrl
+      : sanitizeStudioImageUrl(submittedMediaUrl) || '/src/assets/images/portfolio_hydrafacial_glow_1797497276666.jpg';
+    const mediaKind = req.body?.mediaKind === 'video' || /\.(mp4|webm|mov)$/.test(safeMediaUrl) ? 'video' : 'image';
 
     const item = {
       id: `pf-${crypto.randomUUID().slice(0, 8)}`,
@@ -7595,12 +7665,14 @@ ${complianceRule}
       title: sanitizeText(req.body?.title || 'نمونه‌کار کلینیک', 120),
       caption: typeof req.body?.caption === 'string' ? sanitizeText(req.body.caption, 240) : undefined,
       categoryLabel: service ? sanitizeText(service.title, 40) : 'نمونه‌کار',
-      imageUrl: safeImageUrl,
+      imageUrl: safeMediaUrl,
       beforeImageUrl: isBeforeAfter ? '/src/assets/images/provider_skincare_facial_1797239265278.jpg' : undefined,
-      afterImageUrl: isBeforeAfter ? safeImageUrl : undefined,
+      afterImageUrl: isBeforeAfter ? safeMediaUrl : undefined,
       clientConsent: Boolean(req.body?.clientConsent),
       isHiddenByPolicy: isBeforeAfter && forbidBeforeAfter,
-      mediaKind: 'image' as const,
+      mediaKind: mediaKind as 'image' | 'video',
+      placement,
+      expiresAt: placement === 'story' ? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() : undefined,
       createdAt: getTrustedNowIso(),
     };
 

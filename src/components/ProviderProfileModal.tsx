@@ -95,6 +95,7 @@ interface ProviderDetailResponse {
   socialPosts: SocialPost[];
   contactVisibility: 'hidden' | 'verified' | 'all';
   portfolio: PortfolioItem[];
+  stories?: PortfolioItem[];
   reviews: Review[];
   packages: TreatmentPackage[];
   ratingBreakdown?: Record<1 | 2 | 3 | 4 | 5, number>;
@@ -798,12 +799,22 @@ export function ProviderProfileModal({
           onClick={() => openLightbox(portfolioToLightbox(listForLightbox), indexInList)}
           className="relative block aspect-[4/3] w-full overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]"
         >
-          <ResilientPhoto
-            src={pf.imageUrl}
-            alt={pf.title}
-            fallbackLabel="نمونه‌کار"
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-          />
+          {pf.mediaKind === 'video' ? (
+            <video
+              src={pf.imageUrl}
+              muted
+              playsInline
+              preload="metadata"
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            />
+          ) : (
+            <ResilientPhoto
+              src={pf.imageUrl}
+              alt={pf.title}
+              fallbackLabel="نمونه‌کار"
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            />
+          )}
           {pf.mediaKind === 'video' && (
             <span className="absolute bottom-2.5 start-2.5 rounded-lg bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white tabular-nums">
               ویدیو · {toPersianDigits(pf.durationSec || 30)} ثانیه
@@ -1533,6 +1544,29 @@ export function ProviderProfileModal({
                               .sort((a, b) => b.ratingAvg - a.ratingAvg || b.ratingCount - a.ratingCount)
                               .slice(0, 4)
                               .map(renderSpecialistCard)}
+                          </div>
+                        </section>
+                      )}
+
+                      {(data.stories || []).length > 0 && (
+                        <section className="space-y-3">
+                          <div className="flex items-center justify-between gap-3">
+                            <h2 className="text-lg font-extrabold text-[var(--ink)]">استوری‌های این مرکز</h2>
+                            <span className="text-[11px] text-[var(--mut)]">محتوای ۲۴ ساعت اخیر</span>
+                          </div>
+                          <div className="flex gap-3 overflow-x-auto pb-1">
+                            {(data.stories || []).map((story) => (
+                              <div key={story.id} className="w-[88px] shrink-0 text-center">
+                                <div className="rounded-full bg-gradient-to-br from-[#F59E0B] via-[#E8457F] to-[#7C3AED] p-[3px]">
+                                  {story.mediaKind === 'video' ? (
+                                    <video src={story.imageUrl} muted playsInline preload="metadata" className="h-[82px] w-[82px] rounded-full border-2 border-[var(--card)] bg-black object-cover" />
+                                  ) : (
+                                    <img src={story.imageUrl} alt={story.title} className="h-[82px] w-[82px] rounded-full border-2 border-[var(--card)] object-cover" />
+                                  )}
+                                </div>
+                                <div className="mt-1 truncate text-[10px] font-bold text-[var(--ink)]">{story.title}</div>
+                              </div>
+                            ))}
                           </div>
                         </section>
                       )}
