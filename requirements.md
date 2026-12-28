@@ -39,4 +39,5 @@ Required production values are `DATABASE_URL`, `REDIS_URL`, `SESSION_SECRET` and
 - The independent in-app map must expose local street, alley and neighborhood labels from bundled vector data without runtime map-provider APIs. A salon or selected map point must produce a shareable deep link for Web Share or clipboard fallback.
 - Public salon cards and profiles must show durable engagement metrics for share count, estimated reach, profile views and story watch time. Engagement events must be rate-limited and persisted through the existing store/database sync layer.
 - The project has a committed `app.config.ts` logo asset and a canonical `main` checkpoint.
+- The map and booking surface must be directly revisitable from `/map` or `/?view=map` without the first-visit onboarding overlay, so Preview and published users can inspect the complete interactive map immediately.
 - Publication is explicit and the final public URL is reported only after publication succeeds.

@@ -144,6 +144,17 @@ function readInitialPageSlug(): string | null {
   return raw && /^[a-z0-9-]{1,48}$/i.test(raw.trim()) ? raw.trim().toLowerCase() : null;
 }
 
+function isMapFirstLocation(): boolean {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  return window.location.pathname === '/map' || params.get('view') === 'map' || params.get('map') === '1';
+}
+
+function readInitialView(): AppView {
+  if (readInitialPageSlug()) return 'page';
+  return isMapFirstLocation() ? 'search' : 'home';
+}
+
 const EMPTY_PROVIDER_SUMMARY: ProviderShellSummary = {
   businessName: '',
   roleLabel: '',
@@ -169,7 +180,7 @@ export default function App() {
   const [activeCustomPage, setActiveCustomPage] = useState<CmsCustomPage | null>(null);
   const [loadingCustomPage, setLoadingCustomPage] = useState(false);
   const [workspace, setWorkspace] = useState<WorkspaceMode>('customer');
-  const [view, setView] = useState<AppView>(() => (readInitialPageSlug() ? 'page' : 'home'));
+  const [view, setView] = useState<AppView>(() => readInitialView());
   const [providerSection, setProviderSection] = useState<ProviderSection>('overview');
   const [providerSummary, setProviderSummary] = useState<ProviderShellSummary>(EMPTY_PROVIDER_SUMMARY);
   const [isDark, setIsDark] = useState(false);
@@ -238,7 +249,7 @@ export default function App() {
   const [showSplash, setShowSplash] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     const params = new URLSearchParams(window.location.search);
-    if (params.get('download') === 'zip' || params.get('page')) return false;
+    if (params.get('download') === 'zip' || params.get('page') || isMapFirstLocation()) return false;
     if (params.get('splash') === '1') return true;
     try {
       return window.localStorage.getItem('arasteh_splash_seen') !== '1';

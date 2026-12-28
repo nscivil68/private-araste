@@ -1,6 +1,8 @@
 {
   "routes": [
     { "path": "/", "title": "Arasteh home" },
+    { "path": "/map", "title": "Arasteh map and booking" },
+    { "path": "/?view=map", "title": "Arasteh map and booking" },
     { "path": "/?page=:slug", "title": "CMS page" }
   ]
 }

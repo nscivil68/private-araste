@@ -32,5 +32,7 @@ test('route manifest is direct JSON and lists the stable CMS entry point', () =>
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'public', 'manus-routes.json'), 'utf8')) as { routes?: Array<{ path?: string }> };
   assert.ok(Array.isArray(manifest.routes));
   assert.ok(manifest.routes.some((route) => route.path === '/'));
+  assert.ok(manifest.routes.some((route) => route.path === '/map'));
+  assert.ok(manifest.routes.some((route) => route.path === '/?view=map'));
   assert.ok(manifest.routes.some((route) => route.path === '/?page=:slug'));
 });

@@ -52,6 +52,8 @@ The site is intentionally configured with explicit publication rather than auto-
 
 Map cartography is bundled local vector data: the React map renders roads, named streets, alleys and neighborhoods without tile, geocoder or map-provider requests. Provider engagement is a durable state collection synchronized through the existing MySQL-compatible document layer; public profile and discovery cards expose bounded share, reach, view and watch-time counters, while the event endpoint applies IP-based rate limits.
 
+The customer map/search view has stable map-first entry points at `/map` and `/?view=map`. These entry points initialize the existing search surface directly and suppress only the first-visit onboarding overlay; they do not replace the storefront or bypass the existing provider, booking, profile or API flows.
+
 ## Design direction
 
 The existing Arasteh visual language is retained rather than replaced. It is a low-probability choice of **Persian service marketplace with tactile editorial commerce** (estimated probability 0.07), with **quiet clinical utility** (0.04) and **generic SaaS dashboard minimalism** (0.02) as rejected alternatives.
