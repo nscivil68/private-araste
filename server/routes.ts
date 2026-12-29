@@ -4949,6 +4949,48 @@ export function createApiRouter() {
     res.json({ items, serverNowIso: new Date().toISOString() });
   });
 
+  // Authenticated server-sent events keep every active device in sync without page refreshes.
+  // The stream is intentionally read-only; durable notification writes still go through the normal routes.
+  router.get('/notifications/stream', requireAuth(), (req, res) => {
+    const areq = req as AuthedRequest;
+    res.status(200).set({
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'X-Accel-Buffering': 'no',
+    });
+    res.flushHeaders?.();
+
+    let closed = false;
+    let lastSignature = '';
+    let lastHeartbeat = Date.now();
+
+    const writeSnapshot = () => {
+      if (closed) return;
+      const items = store.data.notifications
+        .filter((n) => n.userId === areq.user!.id)
+        .slice(0, 100);
+      const signature = items
+        .map((n) => `${n.id}:${n.readAt || ''}:${n.reaction || ''}`)
+        .join('|');
+      if (signature !== lastSignature) {
+        lastSignature = signature;
+        res.write(`event: notifications\ndata: ${JSON.stringify({ items, serverNowIso: new Date().toISOString() })}\n\n`);
+        lastHeartbeat = Date.now();
+      } else if (Date.now() - lastHeartbeat >= 10_000) {
+        res.write(': keep-alive\n\n');
+        lastHeartbeat = Date.now();
+      }
+    };
+
+    writeSnapshot();
+    const timer = setInterval(writeSnapshot, 1_500);
+    req.on('close', () => {
+      closed = true;
+      clearInterval(timer);
+    });
+  });
+
   router.patch('/notifications/read-all', requireAuth(), (req, res) => {
     const areq = req as AuthedRequest;
     const nowIso = new Date().toISOString();

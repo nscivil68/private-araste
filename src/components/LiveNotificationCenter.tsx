@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Award, Check, Copy, Gift, MessageSquareHeart, Sparkles, X } from 'lucide-react';
-import { apiFetch } from '../lib/api';
-import { showOsNotification, triggerNotificationFeedback } from '../lib/feedback';
+import { apiFetch, getAuthToken, refreshSession } from '../lib/api';
+import { requestOsNotificationPermission, showOsNotification, triggerNotificationFeedback } from '../lib/feedback';
 import { NOTIFICATION_REACTIONS, toPersianDigits } from '../shared/fa';
 import { STAMP_CARD_THEMES } from '../shared/loyalty';
 import type {
@@ -207,7 +207,7 @@ export function LiveNotificationCenter({
     return () => window.removeEventListener(TEST_SMS_BANNER_EVENT, handler);
   }, [showBanner, user?.id]);
 
-  // Respectful live polling every 10s when user is logged in and tab visible
+  // Request browser-level notification permission and keep every active device on an SSE stream.
   useEffect(() => {
     if (!user?.id) {
       seenIdsRef.current = new Set();
@@ -218,54 +218,130 @@ export function LiveNotificationCenter({
     }
 
     let active = true;
+    let streamActive = false;
+    let reconnectTimer: number | null = null;
+    let fallbackTimer: number | null = null;
+    let streamAbort: AbortController | null = null;
 
-    const poll = async () => {
+    requestOsNotificationPermission().catch(() => {});
+
+    const processSnapshot = (items: NotificationItem[]) => {
       if (!active) return;
-      if (typeof document !== 'undefined' && document.hidden && initializedForRef.current === user.id) {
+      const unread = items.filter((n) => !n.readAt).length;
+      onUnreadRef.current?.(unread);
+
+      if (initializedForRef.current !== user.id) {
+        seenIdsRef.current = new Set(items.map((n) => n.id));
+        initializedForRef.current = user.id;
         return;
       }
-      try {
-        const res = await apiFetch<{ items: NotificationItem[] }>('/notifications');
-        if (!active) return;
-        const items = res.items || [];
-        const unread = items.filter((n) => !n.readAt).length;
-        onUnreadRef.current?.(unread);
 
-        if (initializedForRef.current !== user.id) {
-          seenIdsRef.current = new Set(items.map((n) => n.id));
-          initializedForRef.current = user.id;
-          return;
-        }
-
-        const fresh = items.filter((n) => !seenIdsRef.current.has(n.id) && !n.readAt);
-        for (const n of items) seenIdsRef.current.add(n.id);
-
-        if (fresh.length > 0) {
-          const newest = fresh[0];
-          const channel =
-            newest.type === 'salon.message' || newest.type === 'loyalty.stamp_card'
-              ? 'sms'
-              : newest.channelIdentity;
-          triggerNotificationFeedback(channel);
-          showOsNotification(newest.title, newest.body, newest.id, () => onOpenRef.current());
-          showBanner(newest, false);
-          window.dispatchEvent(new CustomEvent('arasteh:notifications-updated', { detail: items }));
-        }
-      } catch {
-        // Ignore transient network errors during background polling
+      const fresh = items.filter((n) => !seenIdsRef.current.has(n.id) && !n.readAt);
+      for (const n of items) seenIdsRef.current.add(n.id);
+      if (fresh.length > 0) {
+        const newest = fresh[0];
+        const channel =
+          newest.type === 'salon.message' || newest.type === 'loyalty.stamp_card'
+            ? 'sms'
+            : newest.channelIdentity;
+        triggerNotificationFeedback(channel);
+        showOsNotification(newest.title, newest.body, newest.id, () => onOpenRef.current());
+        showBanner(newest, false);
+        window.dispatchEvent(new CustomEvent('arasteh:notifications-updated', { detail: items }));
       }
     };
 
-    poll();
-    const timer = window.setInterval(poll, 20_000);
+    const pollFallback = async () => {
+      if (!active) return;
+      try {
+        const res = await apiFetch<{ items: NotificationItem[] }>('/notifications');
+        processSnapshot(res.items || []);
+      } catch {
+        // SSE reconnect is the primary path; keep this fallback for older proxies/browsers.
+      }
+    };
+
+    const scheduleReconnect = () => {
+      if (!active || reconnectTimer !== null) return;
+      reconnectTimer = window.setTimeout(() => {
+        reconnectTimer = null;
+        void connect();
+      }, 1500);
+    };
+
+    const connect = async () => {
+      if (!active || streamActive) return;
+      const token = getAuthToken();
+      if (!token) {
+        await refreshSession();
+      }
+      const accessToken = getAuthToken();
+      if (!accessToken) {
+        scheduleReconnect();
+        return;
+      }
+      streamAbort = new AbortController();
+      try {
+        const response = await fetch('/api/v1/notifications/stream', {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'X-Arasteh-Client': 'web',
+          },
+          credentials: 'same-origin',
+          signal: streamAbort.signal,
+        });
+        if (!response.ok || !response.body) throw new Error('notification stream unavailable');
+        streamActive = true;
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (active) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          buffer += decoder.decode(chunk.value, { stream: true });
+          const frames = buffer.split('\n\n');
+          buffer = frames.pop() || '';
+          for (const frame of frames) {
+            const data = frame
+              .split('\n')
+              .filter((line) => line.startsWith('data:'))
+              .map((line) => line.slice(5).trim())
+              .join('');
+            if (!data) continue;
+            try {
+              const payload = JSON.parse(data) as { items?: NotificationItem[] };
+              processSnapshot(payload.items || []);
+            } catch {
+              // Ignore malformed transient frames and keep the stream alive.
+            }
+          }
+        }
+      } catch {
+        // Reconnect below; the fallback timer continues to cover a temporarily unavailable stream.
+      } finally {
+        streamActive = false;
+        if (active) scheduleReconnect();
+      }
+    };
+
+    void pollFallback();
+    void connect();
+    fallbackTimer = window.setInterval(() => {
+      if (!streamActive) void pollFallback();
+    }, 20_000);
     const onVisibility = () => {
-      if (!document.hidden) poll();
+      if (!document.hidden) {
+        if (!streamActive) void connect();
+        void pollFallback();
+      }
     };
     document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       active = false;
-      window.clearInterval(timer);
+      streamAbort?.abort();
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+      if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [user?.id, showBanner]);

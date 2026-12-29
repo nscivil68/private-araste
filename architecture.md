@@ -54,6 +54,10 @@ Map cartography is bundled local vector data: the React map renders roads, named
 
 The customer map/search view has stable map-first entry points at `/map` and `/?view=map`. These entry points initialize the existing search surface directly and suppress only the first-visit onboarding overlay; they do not replace the storefront or bypass the existing provider, booking, profile or API flows.
 
+Location discovery requests `navigator.geolocation` on entry and keeps the precise device point only in client memory for nearby search and the private map center. Permission denial, unsupported browsers and privacy choices fall back to the bundled Tehran neighborhood index and a local manual place search; no device coordinates are persisted as public provider data.
+
+Notifications use an authenticated `/api/v1/notifications/stream` Server-Sent Events endpoint. Each active device opens its own stream with the in-memory bearer token, receives notification snapshots and reconnects automatically. A bounded polling fallback covers older proxies or browsers, while the durable notification collection remains the source of truth and existing OS/in-app feedback is preserved.
+
 ## Developer Command Center and maintenance assistant
 
 The existing observability panel remains the operational surface for logs, metrics and audit. Runtime logs are grouped into durable `developerIncidents` by a SHA-256 fingerprint derived from level, module, message, route and status. Each incident stores severity, category, occurrence count, request/log references, diagnosis, confidence and a Persian runbook. `developerFixProposals` stores the human-reviewable files/diffs, rationale, test plan and approval or rollback references. `developerScanRuns` records manual and nightly scan execution.

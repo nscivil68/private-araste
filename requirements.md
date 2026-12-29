@@ -40,6 +40,8 @@ Required production values are `DATABASE_URL`, `REDIS_URL`, `SESSION_SECRET` and
 - Public salon cards and profiles must show durable engagement metrics for share count, estimated reach, profile views and story watch time. Engagement events must be rate-limited and persisted through the existing store/database sync layer.
 - The project has a committed `app.config.ts` logo asset and a canonical `main` checkpoint.
 - The map and booking surface must be directly revisitable from `/map` or `/?view=map` without the first-visit onboarding overlay, so Preview and published users can inspect the complete interactive map immediately.
+- On first entry, the customer must be asked for device location permission; when granted, the map and nearby search use the exact private device coordinates as their center. If permission is denied or unavailable, manual place search and bundled neighborhood choices remain fully usable.
+- Messages, booking creation, confirmation, rejection and cancellation must reach every active customer/provider device in near real time without requiring a page refresh. Browser/device notification permission and an in-app live banner are part of the delivery path.
 - Publication is explicit and the final public URL is reported only after publication succeeds.
 
 ## Developer Command Center

@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   Home,
   LayoutGrid,
+  LocateFixed,
   MapPin,
   Moon,
   Paintbrush,
@@ -209,6 +210,9 @@ export default function App() {
     TEHRAN_NEIGHBORHOODS[0]
   );
   const [userLoc, setUserLoc] = useState<GeoPoint>(TEHRAN_NEIGHBORHOODS[0].point);
+  const [locationStatus, setLocationStatus] = useState<'idle' | 'requesting' | 'granted' | 'denied' | 'unsupported'>('idle');
+  const [locationSource, setLocationSource] = useState<'device' | 'manual'>('manual');
+  const [locationSearchQuery, setLocationSearchQuery] = useState('');
   const [radiusKm, setRadiusKm] = useState(25);
   const [searchMode, setSearchMode] = useState<'nearby' | 'at_customer'>('nearby');
   const [searchQuery, setSearchQuery] = useState('');
@@ -257,6 +261,32 @@ export default function App() {
       return true;
     }
   });
+
+  const requestUserLocation = useCallback(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationStatus('unsupported');
+      return;
+    }
+    setLocationStatus('requesting');
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const next: GeoPoint = { lat: position.coords.latitude, lng: position.coords.longitude };
+        if (!Number.isFinite(next.lat) || !Number.isFinite(next.lng)) {
+          setLocationStatus('denied');
+          return;
+        }
+        setUserLoc(next);
+        setLocationSource('device');
+        setLocationStatus('granted');
+      },
+      () => setLocationStatus('denied'),
+      { enableHighAccuracy: true, maximumAge: 300_000, timeout: 12_000 }
+    );
+  }, []);
+
+  useEffect(() => {
+    requestUserLocation();
+  }, [requestUserLocation]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', isDark);
@@ -404,7 +434,17 @@ export default function App() {
   const handleSelectNeighborhood = (preset: TehranNeighborhoodPreset) => {
     setSelectedNeighborhood(preset);
     setUserLoc(preset.point);
+    setLocationSource('manual');
+    setLocationStatus('granted');
   };
+
+  const manualLocationMatches = useMemo(() => {
+    const query = locationSearchQuery.trim().toLocaleLowerCase('fa');
+    if (!query) return TEHRAN_NEIGHBORHOODS;
+    return TEHRAN_NEIGHBORHOODS.filter((item) =>
+      `${item.label} ${item.subtitle}`.toLocaleLowerCase('fa').includes(query)
+    );
+  }, [locationSearchQuery]);
 
   const handleSwitchAudience = (next: Gender) => {
     if (user && user.gender === 'male' && next === 'female') return;
@@ -2035,15 +2075,51 @@ export default function App() {
             <div className="order-2 lg:order-1 lg:col-span-6 relative z-10 -mt-5 sm:mt-0 rounded-t-[32px] sm:rounded-[22px] border border-[var(--line)] bg-[var(--card)] p-4 sm:p-5 shadow-[var(--shadow-card)] lg:shadow-[var(--shadow-sm)] space-y-4">
               <div className="mx-auto h-1.5 w-10 rounded-full bg-[var(--line)] lg:hidden" />
 
-              {/* Spec §7: Where are you? Quick Tehran Neighborhood Origin Selector */}
-              <div className="space-y-2 rounded-2xl bg-[var(--bg-soft)] p-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-extrabold text-[var(--ink)]">کجا هستید؟ انتخاب سریع محله مبدا</span>
-                  <span className="font-semibold text-[var(--primary)]">{selectedNeighborhood.label}</span>
+              {/* Location-first discovery with an explicit device permission and manual fallback. */}
+              <div className="space-y-3 rounded-2xl bg-[var(--bg-soft)] p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-start gap-2">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)]/12 text-[var(--primary)]">
+                      <LocateFixed className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-extrabold text-[var(--ink)]">مکان شما برای نمایش دقیق‌تر</div>
+                      <div className="mt-0.5 text-[10px] leading-relaxed text-[var(--mut)]">
+                        {locationSource === 'device'
+                          ? 'مکان فعلی دستگاه شما روی نقشه فعال است.'
+                          : 'اجازهٔ مکان بدهید یا محل را دستی انتخاب کنید؛ هیچ آدرس دقیقی عمومی نمی‌شود.'}
+                      </div>
+                    </div>
+                  </div>
+                  {locationStatus !== 'granted' || locationSource !== 'device' ? (
+                    <button
+                      type="button"
+                      onClick={requestUserLocation}
+                      disabled={locationStatus === 'requesting'}
+                      className="shrink-0 rounded-xl bg-[var(--primary)] px-3 py-2 text-[10px] font-extrabold text-white disabled:opacity-60"
+                    >
+                      {locationStatus === 'requesting' ? 'در حال دریافت...' : 'روشن کردن مکان'}
+                    </button>
+                  ) : (
+                    <span className="shrink-0 rounded-xl bg-[var(--status-ok-bg)] px-2.5 py-2 text-[10px] font-bold text-[var(--status-ok-ink)]">مکان فعال</span>
+                  )}
                 </div>
+
+                <div className="relative">
+                  <MapPin className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--mut)]" />
+                  <input
+                    type="search"
+                    value={locationSearchQuery}
+                    onChange={(e) => setLocationSearchQuery(e.target.value)}
+                    placeholder="جست‌وجوی دستی محله یا محل..."
+                    aria-label="جست‌وجوی دستی محل"
+                    className="h-10 w-full rounded-xl border border-[var(--line)] bg-[var(--card)] pe-3 ps-10 text-xs text-[var(--ink)] focus:border-[var(--primary)] focus:outline-none"
+                  />
+                </div>
+
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                  {TEHRAN_NEIGHBORHOODS.map((nb) => {
-                    const active = nb.id === selectedNeighborhood.id;
+                  {manualLocationMatches.map((nb) => {
+                    const active = locationSource === 'manual' && nb.id === selectedNeighborhood.id;
                     return (
                       <button
                         key={nb.id}
@@ -2059,6 +2135,7 @@ export default function App() {
                       </button>
                     );
                   })}
+                  {manualLocationMatches.length === 0 && <span className="text-[10px] text-[var(--mut)]">محل داخلی پیدا نشد؛ عبارت دیگری را امتحان کنید.</span>}
                 </div>
               </div>
 
