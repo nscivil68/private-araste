@@ -100,6 +100,11 @@ export const config = {
   enableProjectExport: bool('ENABLE_PROJECT_EXPORT', false) && !isProd,
   exposeOtpInResponse: !isProd && bool('SANDBOX_OTP_IN_RESPONSE', true),
   smsConfigured: Boolean((env.SMS_PROVIDER_URL || '').trim() && (env.SMS_API_KEY || '').trim()),
+  push: {
+    publicKey: (env.VAPID_PUBLIC_KEY || '').trim(),
+    privateKey: (env.VAPID_PRIVATE_KEY || '').trim(),
+    subject: (env.VAPID_SUBJECT || '').trim(),
+  },
   payment: {
     provider: paymentProvider as '' | 'sandbox' | 'zarinpal',
     zarinpalMerchantId: (env.ZARINPAL_MERCHANT_ID || '').trim(),

@@ -986,6 +986,20 @@ export interface NotificationItem {
   createdAt: string;
 }
 
+export interface PushSubscriptionRecord {
+  id: string;
+  userId: string;
+  endpoint: string;
+  expirationTime?: number | null;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+  userAgent?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type CmsBlockType =
   | 'HeroBlock'
   | 'StoriesBlock'

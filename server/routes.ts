@@ -4,6 +4,7 @@ import path from 'node:path';
 import { GoogleGenAI, Type } from '@google/genai';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import JSZip from 'jszip';
+import webpush from 'web-push';
 import type {
   AccountingCategoryBreakdown,
   AccountingReportResponse,
@@ -85,6 +86,8 @@ import type {
   DeveloperIncident,
   User,
   UserRole,
+  NotificationItem,
+  PushSubscriptionRecord,
 } from '../src/shared/types.ts';
 import { DEFAULT_SMS_REMINDER_TEMPLATE } from '../src/shared/types.ts';
 import { ALLOWED_AVATAR_URLS, getDefaultAvatarUrl } from '../src/shared/avatars.ts';
@@ -176,6 +179,36 @@ function appendAuditLine(entry: unknown) {
     .mkdir(path.dirname(AUDIT_FILE), { recursive: true })
     .then(() => fs.promises.appendFile(AUDIT_FILE, `${JSON.stringify(entry)}\n`, { mode: 0o600 }))
     .catch(() => {});
+}
+
+const pushIsConfigured = Boolean(config.push.publicKey && config.push.privateKey && config.push.subject);
+if (pushIsConfigured) {
+  webpush.setVapidDetails(config.push.subject, config.push.publicKey, config.push.privateKey);
+}
+
+async function pushNotificationToUser(item: NotificationItem): Promise<void> {
+  if (!pushIsConfigured) return;
+  const subscriptions = store.data.pushSubscriptions.filter((subscription) => subscription.userId === item.userId);
+  await Promise.all(subscriptions.map(async (subscription) => {
+    try {
+      await webpush.sendNotification(
+        { endpoint: subscription.endpoint, expirationTime: subscription.expirationTime ?? null, keys: subscription.keys },
+        JSON.stringify({ id: item.id, title: item.title, body: item.body, type: item.type, url: '/?notifications=1', createdAt: item.createdAt }),
+        { TTL: 86_400 }
+      );
+    } catch (error) {
+      const statusCode = (error as { statusCode?: number }).statusCode;
+      if (statusCode === 404 || statusCode === 410) {
+        store.data.pushSubscriptions = store.data.pushSubscriptions.filter((s) => s.id !== subscription.id);
+        store.save();
+      }
+    }
+  }));
+}
+
+function addNotification(item: NotificationItem): void {
+  store.data.notifications.unshift(item);
+  void pushNotificationToUser(item);
 }
 
 const userIndex = new Map<string, User>();
@@ -1485,7 +1518,7 @@ async function sendSmsReminderNow(
       (u) => u.id === booking.customerId || normalizeIranMobile(u.mobile) === mobile
     );
     if (matchedUser) {
-      store.data.notifications.unshift({
+      addNotification({
         id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
         userId: matchedUser.id,
         type: 'system',
@@ -1511,7 +1544,7 @@ function runMaintenance() {
       b.status = 'expired';
       refundBookingBenefits(b);
       loyaltyRefundHook?.(b);
-      store.data.notifications.unshift({
+      addNotification({
         id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
         userId: b.customerId,
         type: 'booking.rejected',
@@ -1678,7 +1711,7 @@ function awardLoyaltyMilestoneIfReached(customerId: string, provider: ProviderPr
     bookingId
   );
   if (awarded > 0) {
-    store.data.notifications.unshift({
+    addNotification({
       id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
       userId: customerId,
       type: 'system',
@@ -2329,7 +2362,7 @@ function applyInventoryMovement(opts: {
     const byText = opts.staff
       ? `برداشت ${toFaDigits(Math.abs(delta))} ${item.unit} توسط ${opts.staff.name}`
       : `ثبت خروج ${toFaDigits(Math.abs(delta))} ${item.unit}`;
-    store.data.notifications.unshift({
+    addNotification({
       id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
       userId: provider.ownerUserId,
       type: 'system',
@@ -2656,7 +2689,7 @@ export function createApiRouter() {
     const run = ingestIncidents(store.data.appLogs, 'nightly');
     const admins = store.data.users.filter((u) => u.status === 'active' && u.roles.includes('admin'));
     for (const admin of admins) {
-      store.data.notifications.unshift({
+      addNotification({
         id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
         userId: admin.id,
         type: 'system',
@@ -3186,7 +3219,7 @@ export function createApiRouter() {
     const nowIso = new Date().toISOString();
     const admins = store.data.users.filter((u) => u.status === 'active' && u.roles.includes('admin'));
     for (const admin of admins) {
-      store.data.notifications.unshift({
+      addNotification({
         id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
         userId: admin.id,
         type,
@@ -3226,7 +3259,7 @@ export function createApiRouter() {
     sub.expiryReminderSentAt = nowIso;
 
     if (ownerUser) {
-      store.data.notifications.unshift({
+      addNotification({
         id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
         userId: ownerUser.id,
         type: 'subscription.expiring',
@@ -3295,7 +3328,7 @@ export function createApiRouter() {
         dirty = true;
         const { ownerUser, displayName } = resolveSubscriptionOwner(sub);
         if (ownerUser) {
-          store.data.notifications.unshift({
+          addNotification({
             id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
             userId: ownerUser.id,
             type: 'subscription.expired',
@@ -3581,7 +3614,16 @@ export function createApiRouter() {
       if (result.retryAfterSec) res.setHeader('Retry-After', String(result.retryAfterSec));
       return sendError(res, 429, result.code, result.message, areq.requestId);
     }
-    const sms = await dispatchSmsMessage(mobile, `کد ورود آراسته: ${result.code}\nاین کد را به هیچ‌کس نگویید.`);
+    let webOtpSuffix = '';
+    if (config.appUrl) {
+      try {
+        const originHost = new URL(config.appUrl).host;
+        webOtpSuffix = `\n@${originHost} #${result.code}`;
+      } catch {
+        // Keep the provider-compatible fallback message when APP_URL is not a valid origin.
+      }
+    }
+    const sms = await dispatchSmsMessage(mobile, `کد ورود آراسته: ${result.code}\nاین کد را به هیچ‌کس نگویید.${webOtpSuffix}`);
     if (!sms.ok) {
       addAppLog('error', areq.requestId, 'identity', `ارسال پیامک کد تأیید ناموفق برای ${maskMobile(mobile)}`);
       return sendError(res, 502, 'SMS_FAILED', 'ارسال پیامک با خطا مواجه شد. لطفاً دوباره تلاش کنید.', areq.requestId);
@@ -4505,7 +4547,7 @@ export function createApiRouter() {
       : '';
 
     // Create notification for provider
-    store.data.notifications.unshift({
+    addNotification({
       id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
       userId: provider.ownerUserId,
       type: 'booking.created',
@@ -4516,7 +4558,7 @@ export function createApiRouter() {
     });
 
     if (initialStatus === 'confirmed') {
-      store.data.notifications.unshift({
+      addNotification({
         id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
         userId: user.id,
         type: 'booking.confirmed',
@@ -4619,7 +4661,7 @@ export function createApiRouter() {
 
     if (nextStatus === 'confirmed') {
       ensureSalonClientForBooking(booking.providerId, booking);
-      store.data.notifications.unshift({
+      addNotification({
         id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
         userId: booking.customerId,
         type: 'booking.confirmed',
@@ -4629,7 +4671,7 @@ export function createApiRouter() {
         createdAt: new Date().toISOString(),
       });
     } else if (nextStatus === 'rejected' || (nextStatus === 'cancelled' && isProviderOwner)) {
-      store.data.notifications.unshift({
+      addNotification({
         id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
         userId: booking.customerId,
         type: 'booking.rejected',
@@ -4648,7 +4690,7 @@ export function createApiRouter() {
       );
       if (awarded > 0) {
         booking.pointsEarned = awarded;
-        store.data.notifications.unshift({
+        addNotification({
           id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
           userId: booking.customerId,
           type: 'system',
@@ -4991,6 +5033,55 @@ export function createApiRouter() {
     });
   });
 
+  router.get('/notifications/push-public-key', requireAuth(), (_req, res) => {
+    res.json({ enabled: pushIsConfigured, publicKey: pushIsConfigured ? config.push.publicKey : null });
+  });
+
+  router.post('/notifications/push-subscription', requireAuth(), (req, res) => {
+    const areq = req as AuthedRequest;
+    const body = req.body as Partial<PushSubscriptionRecord> & { keys?: Partial<PushSubscriptionRecord['keys']> };
+    const endpoint = typeof body.endpoint === 'string' ? body.endpoint.trim() : '';
+    const p256dh = typeof body.keys?.p256dh === 'string' ? body.keys.p256dh : '';
+    const auth = typeof body.keys?.auth === 'string' ? body.keys.auth : '';
+    if (!/^https:\/\//i.test(endpoint) || endpoint.length > 2048 || !p256dh || !auth) {
+      return sendError(res, 400, 'INVALID_PUSH_SUBSCRIPTION', 'اشتراک اعلان معتبر نیست.', areq.requestId);
+    }
+    const now = new Date().toISOString();
+    const existing = store.data.pushSubscriptions.find((item) => item.endpoint === endpoint);
+    const record: PushSubscriptionRecord = existing || {
+      id: `push-${crypto.randomUUID().slice(0, 12)}`,
+      userId: areq.user!.id,
+      endpoint,
+      keys: { p256dh, auth },
+      createdAt: now,
+      updatedAt: now,
+    };
+    record.userId = areq.user!.id;
+    record.keys = { p256dh, auth };
+    record.expirationTime = typeof body.expirationTime === 'number' ? body.expirationTime : null;
+    record.userAgent = sanitizeText(req.get('user-agent') || '', 300) || undefined;
+    record.updatedAt = now;
+    if (!existing) store.data.pushSubscriptions.push(record);
+    // Keep a bounded number of devices per account while preserving the newest ones.
+    const mine = store.data.pushSubscriptions.filter((item) => item.userId === areq.user!.id).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    if (mine.length > 20) {
+      const remove = new Set(mine.slice(20).map((item) => item.id));
+      store.data.pushSubscriptions = store.data.pushSubscriptions.filter((item) => !remove.has(item.id));
+    }
+    store.save();
+    res.json({ ok: true });
+  });
+
+  router.delete('/notifications/push-subscription', requireAuth(), (req, res) => {
+    const areq = req as AuthedRequest;
+    const endpoint = typeof req.body?.endpoint === 'string' ? req.body.endpoint.trim() : '';
+    if (endpoint) {
+      store.data.pushSubscriptions = store.data.pushSubscriptions.filter((item) => !(item.userId === areq.user!.id && item.endpoint === endpoint));
+      store.save();
+    }
+    res.json({ ok: true });
+  });
+
   router.patch('/notifications/read-all', requireAuth(), (req, res) => {
     const areq = req as AuthedRequest;
     const nowIso = new Date().toISOString();
@@ -5048,7 +5139,7 @@ export function createApiRouter() {
         smile: '😊',
       };
       if (provider && provider.ownerUserId !== areq.user!.id) {
-        store.data.notifications.unshift({
+        addNotification({
           id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
           userId: provider.ownerUserId,
           type: 'system',
@@ -5416,7 +5507,7 @@ export function createApiRouter() {
     scheduleSmsReminderForBooking(provider, booking);
 
     if (matchedRegisteredUser) {
-      store.data.notifications.unshift({
+      addNotification({
         id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
         userId: matchedRegisteredUser.id,
         type: 'booking.confirmed',
@@ -5582,7 +5673,7 @@ export function createApiRouter() {
       );
       if (awarded > 0) {
         booking.pointsEarned = awarded;
-        store.data.notifications.unshift({
+        addNotification({
           id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
           userId: booking.customerId,
           type: 'system',
@@ -6864,7 +6955,7 @@ export function createApiRouter() {
 
     const registeredUser = store.data.users.find((u) => u.mobile === client.mobile);
     if (registeredUser) {
-      store.data.notifications.unshift({
+      addNotification({
         id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
         userId: registeredUser.id,
         type: 'salon.message',
@@ -6997,7 +7088,7 @@ export function createApiRouter() {
       createdOffers.push(offer);
 
       if (tgt.customerUserId) {
-        store.data.notifications.unshift({
+        addNotification({
           id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
           userId: tgt.customerUserId,
           type: 'salon.message',
@@ -7114,7 +7205,7 @@ export function createApiRouter() {
 
     const nowIso = new Date().toISOString();
     for (const r of recipients) {
-      store.data.notifications.unshift({
+      addNotification({
         id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
         userId: r.userId,
         type: 'salon.message',
@@ -7989,7 +8080,7 @@ ${complianceRule}
       store.data.platformTransactions.unshift(tx);
     }
 
-    store.data.notifications.unshift({
+    addNotification({
       id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
       userId: ownerUserId,
       type: 'subscription.activated',
@@ -10318,7 +10409,7 @@ ${complianceRule}
 
     const nowIso = new Date().toISOString();
     for (const u of recipients) {
-      store.data.notifications.unshift({
+      addNotification({
         id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
         userId: u.id,
         type: 'system',
@@ -10477,7 +10568,7 @@ ${complianceRule}
     if (nextStatus === 'confirmed' && prevStatus !== 'confirmed') {
       ensureSalonClientForBooking(bk.providerId, bk);
       if (notifyCustomer && bk.customerId && store.data.users.some((u) => u.id === bk.customerId)) {
-        store.data.notifications.unshift({
+        addNotification({
           id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
           userId: bk.customerId,
           type: 'booking.confirmed',
@@ -10491,7 +10582,7 @@ ${complianceRule}
       loyalty.refundGiftCardForBooking(bk);
       loyalty.notifyWaitlistOnCancellation(bk, provider);
       if (notifyCustomer && bk.customerId && store.data.users.some((u) => u.id === bk.customerId)) {
-        store.data.notifications.unshift({
+        addNotification({
           id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
           userId: bk.customerId,
           type: 'booking.rejected',
@@ -10503,7 +10594,7 @@ ${complianceRule}
       }
     } else if (nextStatus === 'no_show' && prevStatus !== 'no_show') {
       if (notifyCustomer && bk.customerId && store.data.users.some((u) => u.id === bk.customerId)) {
-        store.data.notifications.unshift({
+        addNotification({
           id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
           userId: bk.customerId,
           type: 'system',
@@ -10524,7 +10615,7 @@ ${complianceRule}
         );
         if (awarded > 0) {
           bk.pointsEarned = awarded;
-          store.data.notifications.unshift({
+          addNotification({
             id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
             userId: bk.customerId,
             type: 'system',

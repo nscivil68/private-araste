@@ -25,6 +25,7 @@ import type {
   MonthlyQuotaCounters,
   NotificationItem,
   PlatformTransaction,
+  PushSubscriptionRecord,
   PointTransaction,
   PortfolioItem,
   Product,
@@ -85,6 +86,7 @@ export interface DatabaseState {
   adDailyStats: AdDailyStat[];
   verifications: VerificationRequest[];
   notifications: NotificationItem[];
+  pushSubscriptions: PushSubscriptionRecord[];
   cmsHome: CmsHomeConfig;
   customPages: CmsCustomPage[];
   studio: StudioConfig;
@@ -2256,6 +2258,7 @@ function createSeedState(): DatabaseState {
     adDailyStats,
     verifications,
     notifications,
+    pushSubscriptions: [],
     cmsHome,
     customPages,
     studio,
@@ -3320,7 +3323,7 @@ function createProductionSeed(): DatabaseState {
   const empty: Partial<DatabaseState> = {
     users: [], providers: [], services: [], packages: [], portfolio: [], bookings: [], reviews: [],
     sellers: [], products: [], inquiries: [], favorites: [], contactViews: [], providerEngagement: [], subscriptions: [],
-    campaigns: [], adDailyStats: [], verifications: [], notifications: [], platformTransactions: [],
+    campaigns: [], adDailyStats: [], verifications: [], notifications: [], pushSubscriptions: [], platformTransactions: [],
     auditLogs: [], appLogs: [], developerIncidents: [], developerFixProposals: [], developerScanRuns: [], idempotencyKeys: {}, staff: [], ledger: [], salonClients: [],
     clientPackages: [], inventory: [], inventoryMovements: [], payrollAdjustments: [],
     pointTransactions: [], rewardVouchers: [], providerCustomerOffers: [], smsReminders: [],
@@ -3381,6 +3384,7 @@ class ArastehStore {
           if (!parsed.userSecurity || typeof parsed.userSecurity !== 'object') parsed.userSecurity = {};
           if (!Array.isArray(parsed.payments)) parsed.payments = [];
           if (!Array.isArray(parsed.providerEngagement)) parsed.providerEngagement = fallbackSeed.providerEngagement;
+          if (!Array.isArray(parsed.pushSubscriptions)) parsed.pushSubscriptions = [];
           if (!Array.isArray(parsed.developerIncidents)) parsed.developerIncidents = [];
           if (!Array.isArray(parsed.developerFixProposals)) parsed.developerFixProposals = [];
           if (!Array.isArray(parsed.developerScanRuns)) parsed.developerScanRuns = [];

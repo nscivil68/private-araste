@@ -57,6 +57,9 @@ The customer map/search view has stable map-first entry points at `/map` and `/?
 Location discovery requests `navigator.geolocation` on entry and keeps the precise device point only in client memory for nearby search and the private map center. Permission denial, unsupported browsers and privacy choices fall back to the bundled Tehran neighborhood index and a local manual place search; no device coordinates are persisted as public provider data.
 
 Notifications use an authenticated `/api/v1/notifications/stream` Server-Sent Events endpoint. Each active device opens its own stream with the in-memory bearer token, receives notification snapshots and reconnects automatically. A bounded polling fallback covers older proxies or browsers, while the durable notification collection remains the source of truth and existing OS/in-app feedback is preserved.
+Background delivery extends this path with `public/sw.js`, browser `PushManager.subscribe` and authenticated `/api/v1/notifications/push-subscription` registration/deletion. `pushSubscriptions` is a durable generic-sync collection keyed by user and endpoint. Server notification creation goes through one best-effort publisher that sends to every active device and removes stale 404/410 endpoints. VAPID public/private/subject values are read only from runtime environment variables; the private key is never bundled or committed. A user gesture is required for the «فعال‌سازی اعلان‌های پس‌زمینه» control.
+
+OTP uses a single WebOTP-compatible primary text input configuration (`inputMode=numeric`, `pattern=[0-9]*`, `dir=ltr`, `autoComplete=one-time-code`) with six-box rendering and a WebOTP `AbortController` that is cancelled when the OTP step exits. SMS includes the valid `APP_URL` host suffix only when available; code values are never persisted in the URL or returned to production clients.
 
 ## Developer Command Center and maintenance assistant
 

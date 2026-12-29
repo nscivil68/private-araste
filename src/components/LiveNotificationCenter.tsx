@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Award, Check, Copy, Gift, MessageSquareHeart, Sparkles, X } from 'lucide-react';
 import { apiFetch, getAuthToken, refreshSession } from '../lib/api';
 import { requestOsNotificationPermission, showOsNotification, triggerNotificationFeedback } from '../lib/feedback';
+import { enableBackgroundPush } from '../lib/push';
 import { NOTIFICATION_REACTIONS, toPersianDigits } from '../shared/fa';
 import { STAMP_CARD_THEMES } from '../shared/loyalty';
 import type {
@@ -147,6 +148,7 @@ export function LiveNotificationCenter({
   const [reacting, setReacting] = useState(false);
   const [reactedEmoji, setReactedEmoji] = useState<NotificationReactionEmoji | null>(null);
   const [paused, setPaused] = useState(false);
+  const [pushState, setPushState] = useState<'unknown' | 'enabled' | 'unavailable'>('unknown');
 
   const seenIdsRef = useRef<Set<string>>(new Set());
   const initializedForRef = useRef<string | null>(null);
@@ -346,7 +348,21 @@ export function LiveNotificationCenter({
     };
   }, [user?.id, showBanner]);
 
-  if (!banner) return null;
+  if (!banner) {
+    if (!user?.id || pushState === 'enabled') return null;
+    return (
+      <button
+        type="button"
+        onClick={async () => {
+          const result = await enableBackgroundPush().catch(() => ({ enabled: false, reason: 'فعال‌سازی اعلان ناموفق بود.' }));
+          setPushState(result.enabled ? 'enabled' : 'unavailable');
+        }}
+        className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:end-4 z-[90] rounded-2xl border border-[var(--line)] bg-[var(--card)] px-4 py-3 text-xs font-bold text-[var(--ink)] shadow-xl hover:border-[var(--primary)]"
+      >
+        فعال‌سازی اعلان‌های پس‌زمینه روی این دستگاه
+      </button>
+    );
+  }
 
   const handleQuickReact = async (emojiKey: NotificationReactionEmoji) => {
     setReactedEmoji(emojiKey);

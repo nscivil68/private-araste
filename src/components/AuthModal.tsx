@@ -55,6 +55,7 @@ export function AuthModal({ isOpen, initialPortal = 'customer', onClose, onSucce
 
   const mobileInputRef = useRef<HTMLInputElement | null>(null);
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const webOtpAbortRef = useRef<AbortController | null>(null);
 
   const normalizedMobile = normalizeIranMobile(mobile);
   const isMobileValid = /^09\d{9}$/.test(normalizedMobile);
@@ -168,6 +169,28 @@ export function AuthModal({ isOpen, initialPortal = 'customer', onClose, onSucce
     },
     [firstName, gender, loading, normalizedMobile, onClose, onSuccess, portal, twoFa]
   );
+
+  useEffect(() => {
+    webOtpAbortRef.current?.abort();
+    webOtpAbortRef.current = null;
+    if (!isOpen || step !== 'otp' || twoFa || !('OTPCredential' in window)) return;
+
+    const controller = new AbortController();
+    webOtpAbortRef.current = controller;
+    const credentials = navigator.credentials as unknown as {
+      get?: (options: { otp: { transport: string[] }; signal: AbortSignal }) => Promise<{ code?: string } | null>;
+    };
+    void credentials.get?.({ otp: { transport: ['sms'] }, signal: controller.signal }).then((credential) => {
+      if (!credential?.code || controller.signal.aborted) return;
+      const code = toEnglishDigits(credential.code).replace(/\D/g, '').slice(0, OTP_LENGTH);
+      if (code.length !== OTP_LENGTH) return;
+      setOtpDigits(code.split(''));
+      void submitOtpCode(code);
+    }).catch(() => {
+      // WebOTP is optional; manual paste/autofill remains available.
+    });
+    return () => controller.abort();
+  }, [isOpen, step, submitOtpCode, twoFa]);
 
   const handleOtpInputChange = (index: number, rawValue: string) => {
     const cleanDigits = toEnglishDigits(rawValue).replace(/\D/g, '');
@@ -539,6 +562,8 @@ export function AuthModal({ isOpen, initialPortal = 'customer', onClose, onSucce
                       }}
                       type="text"
                       inputMode="numeric"
+                      pattern="[0-9]*"
+                      dir="ltr"
                       autoComplete={idx === 0 ? 'one-time-code' : 'off'}
                       maxLength={OTP_LENGTH}
                       value={toPersianDigits(digit)}
