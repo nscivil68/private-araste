@@ -41,3 +41,13 @@ Required production values are `DATABASE_URL`, `REDIS_URL`, `SESSION_SECRET` and
 - The project has a committed `app.config.ts` logo asset and a canonical `main` checkpoint.
 - The map and booking surface must be directly revisitable from `/map` or `/?view=map` without the first-visit onboarding overlay, so Preview and published users can inspect the complete interactive map immediately.
 - Publication is explicit and the final public URL is reported only after publication succeeds.
+
+## Developer Command Center
+
+- داشبورد توسعه‌دهنده باید لاگ‌های backend و frontend را با جست‌وجو، فیلتر سطح و منبع، request ID، مسیر، status code، جزئیات و export نشان دهد.
+- خطاهای هم‌ریشه باید با fingerprint، severity، category، تعداد تکرار، آخرین مشاهده، request ID و ارجاع به لاگ‌ها به‌صورت incident تجمیع شوند.
+- هر incident باید دفترچهٔ رفع مشکل، تشخیص و confidence داشته باشد و از دکمهٔ «تحلیل مشکل» برای تولید راه‌حل ساختاریافته استفاده کند.
+- دستیار برنامه‌نویس باید فقط از مدل داخلی سمت سرور استفاده کند؛ credential مدل هرگز در client قرار نگیرد و خروجی تحلیل به‌صورت audit ثبت شود.
+- diff پیشنهادی باید قبل از هر تغییر قابل مشاهده باشد. رد یا نبود تأیید انسانی نباید هیچ فایل، main یا production را تغییر دهد.
+- برای هر پیشنهاد اصلاح باید test plan شامل lint، test، build و diff check ثبت شود و وضعیت approval/rejection/rollback قابل پیگیری باشد.
+- اسکن کامل برنامه باید به‌صورت nightly job متعلق به خود آراسته اجرا شود، رخدادهای جدید را در notification ادمین گزارش کند و اجرای دستی نیز در داشبورد در دسترس باشد.

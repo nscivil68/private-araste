@@ -4,6 +4,9 @@ import type {
   AdPlacement,
   AppLogEntry,
   AuditLogEntry,
+  DeveloperFixProposal,
+  DeveloperIncident,
+  DeveloperScanRun,
   Booking,
   CmsBlock,
   CmsBlockType,
@@ -177,6 +180,9 @@ export interface AdminOverviewPayload {
   telemetry: TelemetrySnapshot;
   auditLogs: AuditLogEntry[];
   appLogs: AppLogEntry[];
+  developerIncidents?: DeveloperIncident[];
+  developerFixProposals?: DeveloperFixProposal[];
+  developerScanRuns?: DeveloperScanRun[];
 }
 
 export const STUDIO_MEDIA_GALLERY: { url: string; label: string }[] = [

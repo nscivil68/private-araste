@@ -54,6 +54,14 @@ Map cartography is bundled local vector data: the React map renders roads, named
 
 The customer map/search view has stable map-first entry points at `/map` and `/?view=map`. These entry points initialize the existing search surface directly and suppress only the first-visit onboarding overlay; they do not replace the storefront or bypass the existing provider, booking, profile or API flows.
 
+## Developer Command Center and maintenance assistant
+
+The existing observability panel remains the operational surface for logs, metrics and audit. Runtime logs are grouped into durable `developerIncidents` by a SHA-256 fingerprint derived from level, module, message, route and status. Each incident stores severity, category, occurrence count, request/log references, diagnosis, confidence and a Persian runbook. `developerFixProposals` stores the human-reviewable files/diffs, rationale, test plan and approval or rollback references. `developerScanRuns` records manual and nightly scan execution.
+
+The assistant is server-side only. `server/developerAssistant.ts` calls the WebDev built-in LLM proxy through `server/_core/llm.ts`, selects a currently available free project model from the live project catalog, requests strict structured JSON, and falls back to deterministic runbook guidance when the model is unavailable. No client code receives the built-in credential. The assistant can diagnose and propose a patch, but the approval endpoint only records explicit human approval; it does not write source files or push main. Applying a proposal is intentionally a separate sandbox/test-branch operation so lint, test, build, diff review and rollback can be completed before any repository change.
+
+Nightly scanning is application-native rather than an external automation. A Tehran-time scheduler inspects the persisted error/warning stream, updates incident fingerprints, records a scan run and creates in-app system notifications for active administrators. Detection and consequential code changes are separate: the scan never edits production, and every approval/rejection is appended to the existing audit trail.
+
 ## Design direction
 
 The existing Arasteh visual language is retained rather than replaced. It is a low-probability choice of **Persian service marketplace with tactile editorial commerce** (estimated probability 0.07), with **quiet clinical utility** (0.04) and **generic SaaS dashboard minimalism** (0.02) as rejected alternatives.

@@ -82,6 +82,7 @@ import type {
   SubscriptionDurationMonths,
   SubscriptionPlan,
   TelemetrySnapshot,
+  DeveloperIncident,
   User,
   UserRole,
 } from '../src/shared/types.ts';
@@ -121,6 +122,7 @@ import {
   verifySessionToken,
 } from './security.ts';
 import { store, type PaymentRecord } from './store.ts';
+import { analyseIncident, ingestIncidents, scheduleNightlyScan } from './developerAssistant.ts';
 import { config } from './core/config.ts';
 import { getPaymentPort, paymentsAreReal } from './core/payments.ts';
 import { dbEnabled } from './db/pool.ts';
@@ -2650,6 +2652,22 @@ export function createApiRouter() {
   const manualSmsCooldown = new Map<string, number>();
   const checkoutCooldown = new Map<string, number>();
   const zipDownloadTickets = new Map<string, { userId: string; expiresAt: number }>();
+  scheduleNightlyScan(() => {
+    const run = ingestIncidents(store.data.appLogs, 'nightly');
+    const admins = store.data.users.filter((u) => u.status === 'active' && u.roles.includes('admin'));
+    for (const admin of admins) {
+      store.data.notifications.unshift({
+        id: `ntf-${crypto.randomUUID().slice(0, 8)}`,
+        userId: admin.id,
+        type: 'system',
+        channelIdentity: run.createdIncidentIds.length ? 'no' : 'ok',
+        title: run.createdIncidentIds.length ? 'گزارش اسکن شبانه: نیازمند بررسی' : 'اسکن شبانه بدون خطای جدید',
+        body: `${run.summary} شناسه اسکن: ${run.id}`,
+        createdAt: new Date().toISOString(),
+      });
+    }
+    store.save();
+  });
   const loyaltySubRouter = express.Router();
   const loyalty = registerLoyaltyRoutes(loyaltySubRouter, {
     requireAuth,
@@ -3492,6 +3510,48 @@ export function createApiRouter() {
       details,
     });
     res.status(202).json({ ok: true });
+  });
+
+  router.get('/admin/developer/incidents', requireAuth(['admin']), (req, res) => {
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
+    res.json({ incidents: store.data.developerIncidents.slice(0, limit), proposals: store.data.developerFixProposals.slice(0, limit), scans: store.data.developerScanRuns.slice(0, 20) });
+  });
+
+  router.post('/admin/developer/scan', requireAuth(['admin']), (req, res) => {
+    const run = ingestIncidents(store.data.appLogs, 'manual');
+    addAudit((req as AuthedRequest).user!.id, 'admin', 'developer.scan.started', 'developer_scan', run.id, { incidentCount: run.createdIncidentIds.length }, (req as AuthedRequest).requestId);
+    res.json({ run });
+  });
+
+  router.post('/admin/developer/incidents/:id/analyse', requireAuth(['admin']), async (req, res) => {
+    const incident = store.data.developerIncidents.find((item) => item.id === req.params.id);
+    if (!incident) return sendError(res, 404, 'NOT_FOUND', 'رخداد پیدا نشد.', (req as AuthedRequest).requestId);
+    incident.status = 'analysing'; store.save();
+    try {
+      const result = await analyseIncident(incident, store.data.appLogs);
+      addAudit((req as AuthedRequest).user!.id, 'admin', 'developer.incident.analysed', 'developer_incident', incident.id, { proposalId: result.proposal.id }, (req as AuthedRequest).requestId);
+      res.json(result);
+    } catch (error) {
+      incident.status = 'open'; incident.updatedAt = new Date().toISOString(); store.save();
+      addAppLog('error', (req as AuthedRequest).requestId, 'developer-assistant', 'تحلیل رخداد توسط مدل داخلی ناموفق بود', 0, { details: error instanceof Error ? error.message : String(error) });
+      return sendError(res, 503, 'LLM_UNAVAILABLE', 'مدل داخلی فعلاً در دسترس نیست؛ دفترچه رفع مشکل همچنان قابل استفاده است.', (req as AuthedRequest).requestId);
+    }
+  });
+
+  router.patch('/admin/developer/proposals/:id', requireAuth(['admin']), (req, res) => {
+    const proposal = store.data.developerFixProposals.find((item) => item.id === req.params.id);
+    if (!proposal) return sendError(res, 404, 'NOT_FOUND', 'پیشنهاد اصلاح پیدا نشد.', (req as AuthedRequest).requestId);
+    const action = req.body?.action;
+    if (action !== 'approve' && action !== 'reject') return sendError(res, 400, 'INVALID_ACTION', 'عملیات تأیید یا رد معتبر است.', (req as AuthedRequest).requestId);
+    proposal.status = action === 'approve' ? 'approved' : 'rejected';
+    proposal.approvedBy = action === 'approve' ? (req as AuthedRequest).user!.id : undefined;
+    proposal.approvedAt = action === 'approve' ? new Date().toISOString() : undefined;
+    proposal.updatedAt = new Date().toISOString();
+    const incident = store.data.developerIncidents.find((item) => item.id === proposal.incidentId);
+    if (incident) { incident.status = action === 'approve' ? 'resolved' : 'open'; incident.updatedAt = new Date().toISOString(); }
+    addAudit((req as AuthedRequest).user!.id, 'admin', `developer.proposal.${action}d`, 'developer_fix_proposal', proposal.id, { incidentId: proposal.incidentId, humanApproval: action === 'approve' }, (req as AuthedRequest).requestId);
+    store.save();
+    res.json({ proposal, incident });
   });
 
   // Health
@@ -8895,6 +8955,9 @@ ${complianceRule}
       telemetry: getTelemetrySnapshot(),
       auditLogs: store.data.auditLogs,
       appLogs: store.data.appLogs,
+      developerIncidents: store.data.developerIncidents,
+      developerFixProposals: store.data.developerFixProposals,
+      developerScanRuns: store.data.developerScanRuns,
     });
   });
 

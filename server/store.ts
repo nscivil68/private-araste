@@ -8,6 +8,9 @@ import type {
   AdPlacement,
   AftercareCard,
   AppLogEntry,
+  DeveloperFixProposal,
+  DeveloperIncident,
+  DeveloperScanRun,
   AuditLogEntry,
   BirthdayAlertLog,
   Booking,
@@ -97,6 +100,9 @@ export interface DatabaseState {
   };
   auditLogs: AuditLogEntry[];
   appLogs: AppLogEntry[];
+  developerIncidents: DeveloperIncident[];
+  developerFixProposals: DeveloperFixProposal[];
+  developerScanRuns: DeveloperScanRun[];
   idempotencyKeys: Record<string, string>;
   staff: ProviderStaff[];
   ledger: LedgerEntry[];
@@ -2287,6 +2293,9 @@ function createSeedState(): DatabaseState {
         createdAt: new Date().toISOString(),
       },
     ],
+    developerIncidents: [],
+    developerFixProposals: [],
+    developerScanRuns: [],
     idempotencyKeys: {},
     staff: [
       {
@@ -3312,7 +3321,7 @@ function createProductionSeed(): DatabaseState {
     users: [], providers: [], services: [], packages: [], portfolio: [], bookings: [], reviews: [],
     sellers: [], products: [], inquiries: [], favorites: [], contactViews: [], providerEngagement: [], subscriptions: [],
     campaigns: [], adDailyStats: [], verifications: [], notifications: [], platformTransactions: [],
-    auditLogs: [], appLogs: [], idempotencyKeys: {}, staff: [], ledger: [], salonClients: [],
+    auditLogs: [], appLogs: [], developerIncidents: [], developerFixProposals: [], developerScanRuns: [], idempotencyKeys: {}, staff: [], ledger: [], salonClients: [],
     clientPackages: [], inventory: [], inventoryMovements: [], payrollAdjustments: [],
     pointTransactions: [], rewardVouchers: [], providerCustomerOffers: [], smsReminders: [],
     giftCards: [], aftercareCards: [], waitlistEntries: [], birthdayAlertLogs: [],
@@ -3372,6 +3381,9 @@ class ArastehStore {
           if (!parsed.userSecurity || typeof parsed.userSecurity !== 'object') parsed.userSecurity = {};
           if (!Array.isArray(parsed.payments)) parsed.payments = [];
           if (!Array.isArray(parsed.providerEngagement)) parsed.providerEngagement = fallbackSeed.providerEngagement;
+          if (!Array.isArray(parsed.developerIncidents)) parsed.developerIncidents = [];
+          if (!Array.isArray(parsed.developerFixProposals)) parsed.developerFixProposals = [];
+          if (!Array.isArray(parsed.developerScanRuns)) parsed.developerScanRuns = [];
           if (!Array.isArray(parsed.staff)) parsed.staff = fallbackSeed.staff;
           if (!Array.isArray(parsed.ledger)) parsed.ledger = fallbackSeed.ledger;
           if (!Array.isArray(parsed.salonClients)) parsed.salonClients = fallbackSeed.salonClients;

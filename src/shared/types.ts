@@ -1407,6 +1407,60 @@ export interface AppLogEntry {
   createdAt: string;
 }
 
+export type DeveloperIncidentSeverity = 'critical' | 'high' | 'medium' | 'low';
+export type DeveloperIncidentStatus = 'open' | 'analysing' | 'proposed' | 'resolved' | 'ignored';
+
+export interface DeveloperIncident {
+  id: string;
+  fingerprint: string;
+  severity: DeveloperIncidentSeverity;
+  status: DeveloperIncidentStatus;
+  category: string;
+  title: string;
+  summary: string;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  occurrenceCount: number;
+  requestIds: string[];
+  logIds: string[];
+  route?: string;
+  diagnosis?: string;
+  confidence?: number;
+  runbook: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type DeveloperFixProposalStatus = 'draft' | 'tests_passed' | 'awaiting_approval' | 'approved' | 'rejected' | 'rolled_back';
+
+export interface DeveloperFixProposal {
+  id: string;
+  incidentId: string;
+  status: DeveloperFixProposalStatus;
+  rationale: string;
+  files: { path: string; diff: string }[];
+  testPlan: string[];
+  testResult?: { lint: string; test: string; build: string; checkedAt: string };
+  approvedBy?: string;
+  approvedAt?: string;
+  appliedCommit?: string;
+  rollbackRef?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DeveloperScanRun {
+  id: string;
+  kind: 'nightly' | 'manual';
+  status: 'running' | 'completed' | 'failed';
+  startedAt: string;
+  finishedAt?: string;
+  inspectedLogs: number;
+  createdIncidentIds: string[];
+  summary?: string;
+  error?: string;
+}
+
 export interface TelemetrySnapshot {
   uptimeSec: number;
   memoryRssMb: number;

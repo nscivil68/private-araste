@@ -1034,6 +1034,7 @@ export function StudioObservabilityPanel({
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(false);
+  const [analysingId, setAnalysingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!autoRefresh) return;
@@ -1065,6 +1066,32 @@ export function StudioObservabilityPanel({
     }
   };
 
+  const handleAnalyseIncident = async (incidentId: string) => {
+    setAnalysingId(incidentId);
+    try {
+      await apiFetch(`/admin/developer/incidents/${encodeURIComponent(incidentId)}/analyse`, { method: 'POST' });
+      onSuccess('تحلیل دستیار برنامه‌نویس آماده شد؛ diff پیشنهادی را قبل از تأیید بررسی کنید.');
+      onRefresh();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'تحلیل رخداد ناموفق بود');
+    } finally {
+      setAnalysingId(null);
+    }
+  };
+
+  const handleProposalAction = async (proposalId: string, action: 'approve' | 'reject') => {
+    try {
+      await apiFetch(`/admin/developer/proposals/${encodeURIComponent(proposalId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ action }),
+      });
+      onSuccess(action === 'approve' ? 'پیشنهاد تأیید شد؛ اعمال کد همچنان باید در شاخهٔ امن و پس از تست انجام شود.' : 'پیشنهاد رد شد و هیچ کدی تغییر نکرد.');
+      onRefresh();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'ثبت تصمیم درباره پیشنهاد ناموفق بود');
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Live Performance Metrics */}
@@ -1086,6 +1113,37 @@ export function StudioObservabilityPanel({
             <div className="mt-1 text-[11px] text-[var(--mut)] tabular-nums">{m.sub}</div>
           </div>
         ))}
+      </div>
+
+      <div className="rounded-xl border border-[var(--line)] bg-[var(--card)] overflow-hidden">
+        <div className="p-4 border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-extrabold text-[var(--ink)]">دستیار برنامه‌نویس و دفترچه رفع مشکل</h3>
+            <p className="text-[11px] text-[var(--mut)] mt-1">تحلیل با مدل داخلی انجام می‌شود؛ هیچ patch بدون تأیید شما روی کد اعمال نمی‌شود.</p>
+          </div>
+          <button type="button" onClick={async () => { await apiFetch('/admin/developer/scan', { method: 'POST' }); onSuccess('اسکن دستی آغاز و رخدادهای جدید استخراج شدند.'); onRefresh(); }} className="rounded-lg bg-[var(--studio-soft)] px-3 py-2 text-[11px] font-bold text-[var(--studio-ink)]">
+            اجرای اسکن دستی
+          </button>
+        </div>
+        <div className="divide-y divide-[var(--line)]">
+          {(data.developerIncidents || []).slice(0, 8).map((incident) => {
+            const proposal = (data.developerFixProposals || []).find((p) => p.incidentId === incident.id && p.status === 'awaiting_approval');
+            return (
+              <div key={incident.id} className="p-4 space-y-2">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--ink)]"><span className={incident.severity === 'critical' || incident.severity === 'high' ? 'text-red-600' : 'text-amber-600'}>{incident.severity === 'critical' || incident.severity === 'high' ? 'بحرانی' : 'نیازمند بررسی'}</span>{incident.title}</div>
+                    <div className="text-[11px] text-[var(--mut)] mt-1">{incident.summary} · تکرار: {toPersianDigits(incident.occurrenceCount)} · fingerprint: <span dir="ltr" className="font-mono-tabular">{incident.fingerprint}</span></div>
+                  </div>
+                  <button type="button" disabled={analysingId === incident.id} onClick={() => handleAnalyseIncident(incident.id)} className="rounded-lg border border-[var(--line)] px-3 py-1.5 text-[11px] font-bold text-[var(--ink)] disabled:opacity-50">{analysingId === incident.id ? 'در حال تحلیل...' : 'تحلیل مشکل'}</button>
+                </div>
+                {incident.diagnosis && <div className="rounded-lg bg-[var(--surface)] p-3 text-[11px] text-[var(--ink)]"><strong>تشخیص:</strong> {incident.diagnosis}<div className="mt-2"><strong>راهنمای رفع:</strong> {incident.runbook.join(' · ')}</div></div>}
+                {proposal && <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-[11px] space-y-2 dark:bg-amber-950/20"><div className="font-bold text-amber-800 dark:text-amber-300">diff پیشنهادی — فقط پس از تأیید شما</div><div>{proposal.rationale}</div>{proposal.files.map((file) => <pre key={file.path} className="max-h-36 overflow-auto rounded-md bg-[var(--bg)] p-2 font-mono-tabular text-[10px]" dir="ltr">{file.path}{'\n'}{file.diff}</pre>)}<div className="flex gap-2"><button type="button" onClick={() => handleProposalAction(proposal.id, 'approve')} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 font-bold text-white"><CheckCircle2 className="h-3.5 w-3.5" />تأیید پیشنهاد</button><button type="button" onClick={() => handleProposalAction(proposal.id, 'reject')} className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 font-bold text-red-600"><XCircle className="h-3.5 w-3.5" />رد</button></div></div>}
+              </div>
+            );
+          })}
+          {(data.developerIncidents || []).length === 0 && <div className="p-6 text-center text-xs text-[var(--mut)]">هنوز رخداد تجمیع‌شده‌ای وجود ندارد. اسکن دستی یا اسکن شبانه آن را ایجاد می‌کند.</div>}
+        </div>
       </div>
 
       {/* Latency Chart + Top Endpoints */}
