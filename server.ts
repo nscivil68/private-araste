@@ -76,6 +76,9 @@ async function bootstrap() {
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
+        // The Sandbox forwarding host is different from localhost; allow only
+        // the Manus development domain so Vite does not return 403 for Preview.
+        allowedHosts: ['.manus.computer'],
         // The WebDev Preview proxy does not forward Vite's websocket endpoint.
         // Keep the browser on the stable HTTP preview surface instead of emitting
         // a client that repeatedly fails to connect to HMR.
