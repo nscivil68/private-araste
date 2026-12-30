@@ -69,6 +69,18 @@
 
 پس از تحویل خروجی تست، سرویس موقت ایزوله با exit code `137` متوقف شد. این توقف بعد از تکمیل یک‌میلیون درخواست رخ داد و در آمار درخواست‌ها محاسبه نشده است؛ علت دقیق (فشار حافظه یا خاتمهٔ اجباری محیط اجرا) از این داده به‌تنهایی قطعی نیست، اما یک علامت فشار منابع است و باید در staging پایدار با پایش OOM/cgroup دوباره بررسی شود.
 
+## نتیجه پس از اصلاح عملکرد
+
+برای تفکیک مشکل کد از محدودیت development، پاسخ‌های عمومی catalog به‌صورت JSON ازپیش‌serializeشده cache شدند و telemetry موفقیت‌های پرتکرار catalog با نمونه‌برداری bounded اجرا می‌شود؛ خطاها و عملیات نوشتنی همچنان کامل ثبت می‌شوند. سپس build production با `NODE_ENV=production`، چهار worker (`WEB_CONCURRENCY=4`)، file-store موقت و بدون `DATABASE_URL` یا `REDIS_URL` واقعی روی پورت `3101` اجرا شد.
+
+| سناریو | درخواست | concurrency | موفق | خطا | timeout | نرخ خطا | RPS | p50 | p95 | p99 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `/api/v1/cities` production-like | 1,000,000 | 500 | 1,000,000 | 0 | 0 | **0%** | **11,671.38** | 40.07ms | 65.25ms | **95.09ms** |
+| `/api/v1/categories` production-like | 100,000 | 1,000 | 100,000 | 0 | 0 | **0%** | 11,043.88 | 76.32ms | 93.56ms | 154.44ms |
+| `/api/v1/cities` production-like | 10,000 | 10,000 | 10,000 | 0 | 0 | **0%** | 5,786.94 | 647.00ms | 842.23ms | 875.09ms |
+
+در baseline چهارworker، throughput در concurrency=500 از `2,780.38` به `7,739.80 RPS` رسید و p99 از `3,478.29ms` به `1,183.13ms` کاهش یافت. این نتیجه معیار خطای کمتر از `0.1%` را برای همین workload read-only پاس می‌کند؛ اما همچنان معادل یک‌میلیون اتصال TCP همزمان یا ظرفیت مسیرهای write نیست.
+
 ## تست مسیر دیگر و فشار اتصال
 
 | مسیر | کاربران مجازی | concurrency | موفق | خطا | timeout | نرخ خطا | RPS | p50 | p95 | p99 |
@@ -90,18 +102,16 @@
 
 ## نتیجه و تصمیم انتشار
 
-در وضعیت فعلی، انتشار با ادعای پشتیبانی از یک‌میلیون کاربر همزمان قابل تأیید نیست. معیار تعریف‌شدهٔ پروژه (`<0.1%` خطا در workload read-only با ۵۰۰ اتصال فعال) در این اجرای ایزوله با `1.265%` خطا رد شد. در خود بازهٔ ثبت آمار، پاسخ‌گویی ادامه داشت؛ بااین‌حال توقف بعدی با exit `137` نشان می‌دهد فشار منابع و رفتار خاتمه باید در staging پایدار نیز بررسی شود.
+اجرای اولیهٔ development تک‌worker معیار را رد کرده بود، اما بعد از اصلاح و اجرای production-like چهارworker، همان معیار (`<0.1%` خطا در workload read-only با ۵۰۰ اتصال فعال) با `0%` خطا پاس شد. این یک رفع معتبر برای گلوگاه read-only مشاهده‌شده است؛ بااین‌حال انتشار با ادعای پشتیبانی از یک‌میلیون اتصال همزمان هنوز قابل تأیید نیست و مسیرهای write، MySQL، Redis، TLS و load balancer باید جداگانه تست شوند.
 
 ### اقدامات اصلاحی پیشنهادی
 
-1. اجرای برنامه در `NODE_ENV=production` با topology چندworker واقعی و benchmark جدا برای ۱، ۲ و ۴ worker.
-2. افزودن instrumentation برای event-loop lag، تعداد active requests، queue depth و زمان انتظار pool؛ در حال حاضر از روی این loadtest به‌تنهایی نمی‌توان گلوگاه را دقیق به MySQL، Redis یا Node نسبت داد.
+1. استفاده از topology چهارworker و cache پاسخ‌های public read در production؛ این بخش در کد اعمال و تست شد.
+2. افزودن instrumentation برای event-loop lag، تعداد active requests، queue depth و زمان انتظار pool.
 3. استفاده از MySQL/Redis مستقل و اندازه‌گیری pool wait، query latency، slow query و Redis hit/miss/eviction.
-4. بازبینی cache و payload مسیرهای public read و انتقال cache عمومی به CDN در صورت مناسب‌بودن هدرها.
-5. اجرای soak حداقل چندساعته و تست recovery/graceful shutdown.
-6. تست جداگانهٔ booking با idempotency و conflict protection، سپس login/OTP جعلی، notification و upload با fixtureهای isolated.
-7. برای ظرفیت بالاتر از یک generator، اجرای چند generator مستقل پشت load balancer و ثبت ظرفیت واقعی TCP/file descriptor/TLS.
-8. پس از هر اصلاح، همین تست یک‌میلیون‌تایی تکرار شود و تنها وقتی نرخ خطا زیر `0.1%` و p99 قابل قبول شد، نتیجه به‌عنوان pass ثبت شود.
+4. اجرای soak حداقل چندساعته و تست recovery/graceful shutdown.
+5. تست جداگانهٔ booking با idempotency و conflict protection، سپس login/OTP جعلی، notification و upload با fixtureهای isolated.
+6. برای ظرفیت بالاتر از یک generator، اجرای چند generator مستقل پشت load balancer و ثبت ظرفیت واقعی TCP/file descriptor/TLS.
 
 ## بازتولید
 

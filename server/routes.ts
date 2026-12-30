@@ -2682,6 +2682,12 @@ export function createApiRouter() {
   const clientErrRateWindow = new Map<string, number[]>();
   const searchCache = new Map<string, { exp: number; rev: number; body: unknown }>();
   const homeCache = new Map<string, { exp: number; rev: string; body: unknown }>();
+  // Public catalog responses are immutable between admin mutations. Keep the
+  // serialized bytes hot so a burst does not make every request stringify the
+  // same small payload again on the event loop.
+  const citiesJson = JSON.stringify({ items: store.data.cities });
+  const categoryJson = new Map<string, { revision: number; body: string }>();
+  let catalogRevision = 0;
   const manualSmsCooldown = new Map<string, number>();
   const checkoutCooldown = new Map<string, number>();
   const zipDownloadTickets = new Map<string, { userId: string; expiresAt: number }>();
@@ -3471,7 +3477,13 @@ export function createApiRouter() {
       }
 
       const isAdminPoll = req.method === 'GET' && req.path === '/admin/overview';
-      if (!isAdminPoll) {
+      const isHotPublicRead = req.method === 'GET' && (req.path === '/cities' || req.path === '/categories');
+      // Keep exact totals and all errors, but do not make every successful
+      // catalog hit allocate an ISO timestamp, shift an array, and update a
+      // route map. This preserves useful operational telemetry while keeping
+      // the hot read path bounded under high fan-in.
+      const sampledHotRead = !isHotPublicRead || telemetry.totalRequests % 16 === 0;
+      if (!isAdminPoll && sampledHotRead) {
         telemetry.recentRequests.push({
           latencyMs,
           statusCode: status,
@@ -3851,7 +3863,7 @@ export function createApiRouter() {
   // ==================== PUBLIC CATALOG & DISCOVERY ====================
   router.get('/cities', (_req, res) => {
     res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
-    res.json({ items: store.data.cities });
+    res.type('application/json').send(citiesJson);
   });
 
   router.get('/categories', (req, res) => {
@@ -3859,7 +3871,12 @@ export function createApiRouter() {
     res.setHeader('Vary', 'Accept-Encoding');
     const kind = req.query.kind as string | undefined;
     const items = store.data.serviceTypes.filter((st) => st.isActive && (!kind || st.kind === kind));
-    res.json({ items });
+    const cacheKey = kind || '*';
+    const cached = categoryJson.get(cacheKey);
+    if (cached?.revision === catalogRevision) return res.type('application/json').send(cached.body);
+    const body = JSON.stringify({ items });
+    categoryJson.set(cacheKey, { revision: catalogRevision, body });
+    res.type('application/json').send(body);
   });
 
   router.get('/home', (req, res) => {
@@ -9170,6 +9187,7 @@ ${complianceRule}
     };
 
     store.data.serviceTypes.push(newType);
+    catalogRevision += 1;
     addAudit(areq.user!.id, 'admin', 'catalog.created', 'service_type', String(nextId), { name, riskTier }, areq.requestId);
     store.save();
     res.status(201).json({ serviceType: newType });
@@ -10665,6 +10683,7 @@ ${complianceRule}
     const st = store.data.serviceTypes.find((c) => c.id === Number(req.params.id));
     if (!st) return sendError(res, 404, 'NOT_FOUND', 'دسته‌بندی یافت نشد.', areq.requestId);
     st.isActive = typeof req.body?.isActive === 'boolean' ? req.body.isActive : !st.isActive;
+    catalogRevision += 1;
     addAudit(areq.user!.id, 'admin', 'catalog.toggled', 'service_type', String(st.id), { isActive: st.isActive }, areq.requestId);
     store.save();
     res.json({ serviceType: st });
