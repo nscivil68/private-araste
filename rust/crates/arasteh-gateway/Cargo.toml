@@ -22,7 +22,7 @@ tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 axum = { version = "0.8", features = ["http2", "macros"] }
 tower = { version = "0.5", features = ["util", "limit", "load-shed"] }
-tower-http = { version = "0.6", features = ["fs", "compression-gzip", "compression-br", "trace", "limit", "timeout"] }
+tower-http = { version = "0.7", features = ["fs", "compression-gzip", "compression-br", "trace", "limit", "timeout"] }
 reqwest = { version = "0.12", default-features = false, features = ["stream"] }
 futures-util = "0.3"
 bytes = "1"
