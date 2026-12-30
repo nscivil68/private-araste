@@ -142,7 +142,7 @@ async function bootstrap() {
 }
 
 const requestedWorkers = Number(process.env.WEB_CONCURRENCY || 0);
-const workerCount = config.isProd
+const workerCount = config.isProd && config.redisUrl
   ? Math.max(1, Math.min(4, requestedWorkers > 0 ? Math.floor(requestedWorkers) : os.availableParallelism()))
   : 1;
 
