@@ -1,0 +1,14 @@
+[package]
+name = "arasteh-tcpgen"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "arasteh-tcpgen"
+path = "src/main.rs"
+
+[dependencies]
+mio = { version = "1", features = ["net", "os-poll"] }
+serde = { workspace = true }
+serde_json = { workspace = true }

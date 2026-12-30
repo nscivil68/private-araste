@@ -95,7 +95,22 @@ sysctl -w net.core.netdev_max_backlog=250000
 - shutdown مرحله‌ای و بستن graceful
 - جلوگیری از retry بی‌نهایت
 
-باینری فعلی `arasteh-loadtest` برای virtual user و درخواست‌های کوتاه مناسب است، اما برای یک‌میلیون socket idle باید یک generator جدا با event loop کم‌حافظه ساخته شود. این generator نباید به APIهای write آراسته دست بزند.
+باینری فعلی `arasteh-loadtest` برای virtual user و درخواست‌های کوتاه مناسب است. generator مستقل `arasteh-tcpgen` برای socketهای raw TCP با event loop کم‌حافظه ساخته شده است. این generator نباید به APIهای write آراسته دست بزند.
+
+ساخت و اجرای نمونه روی یک generator:
+
+```bash
+cargo build --manifest-path rust/Cargo.toml -p arasteh-tcpgen --release
+ulimit -n 400000
+./rust/target/release/arasteh-tcpgen \
+  --target 10.20.0.10:443 \
+  --connections 125000 \
+  --ramp-per-sec 2000 \
+  --hold-secs 1800 \
+  --heartbeat-secs 30
+```
+
+`arasteh-tcpgen` برای listener خام TCP یا لایهٔ hold در staging است. برای HTTP/TLS فعال از generator درخواست‌محور استفاده شود، چون یک newline خام پاسخ HTTP معتبر تولید نمی‌کند. target باید IP staging باشد و قبل از اجرای ramp با health check و allowlist شبکه تأیید شود.
 
 ## مراحل اجرا
 
