@@ -18,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import type { StudioSection } from './components/AdminDashboardView';
+import type { StudioSection } from './components/AdminDashboardView';import { StudioLoadingFallback } from './components/StudioLoadingFallback.shared';
 import {
   CategoryIcon3D,
   FooterCelebration3D,
@@ -102,12 +102,12 @@ import type {
 const LazyAdminDashboardView = lazy(() => import('./components/AdminDashboardView').then((m) => ({ default: m.AdminDashboardView })));
 const LazyProviderPortalView = lazy(() => import('./components/ProviderPortalView').then((m) => ({ default: m.ProviderPortalView })));
 const AdminDashboardView = (props: ComponentProps<typeof LazyAdminDashboardView>) => (
-  <Suspense fallback={null}>
+  <Suspense fallback={<StudioLoadingFallback />}>
     <LazyAdminDashboardView {...props} />
   </Suspense>
 );
 const ProviderPortalView = (props: ComponentProps<typeof LazyProviderPortalView>) => (
-  <Suspense fallback={null}>
+  <Suspense fallback={<StudioLoadingFallback />}>
     <LazyProviderPortalView {...props} />
   </Suspense>
 );
