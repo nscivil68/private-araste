@@ -57,6 +57,7 @@ import type {
 } from '../src/shared/types.ts';
 import { getDefaultAvatarUrl } from '../src/shared/avatars.ts';
 import { addDaysYmd, getTehranTodayJalali, getTehranTodayYmd, ymdToJalali } from '../src/shared/jalali.ts';
+import { BUILTIN_STUDIO_PLUGINS } from '../src/lib/studioPluginCatalog.ts';
 
 function ymdToJmonth(ymd: string): string {
   const { jy, jm } = ymdToJalali(ymd);
@@ -2098,6 +2099,7 @@ function createSeedState(): DatabaseState {
     customTiles: [],
     media: [],
     templates: [],
+    plugins: BUILTIN_STUDIO_PLUGINS,
     systemTemplates: {},
     popups: [],
     designSystem: {},

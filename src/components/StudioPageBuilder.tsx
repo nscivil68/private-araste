@@ -55,6 +55,7 @@ import {
   Palette,
   PanelTop,
   PlayCircle,
+  Puzzle,
   Plus,
   Quote,
   RectangleHorizontal,
@@ -115,6 +116,7 @@ import {
   STUDIO_SYSTEM_TEMPLATES,
   type StudioDynamicContext,
 } from '../lib/studioProCatalog';
+import { activePluginWidgetTypes } from '../lib/studioPluginCatalog';
 import { toPersianDigits } from '../shared/fa';
 import type {
   CmsBlock,
@@ -132,6 +134,7 @@ import type {
 } from '../shared/types';
 import { getColSpanClass, StudioBlockRenderer } from './StudioBlockRenderer';
 import { StudioBrandLogo } from './StudioBrandLogo';
+import { StudioPluginManagerModal } from './StudioPluginManagerModal';
 import { StudioElementInspector, StudioSiteSettingsPanel, type ActionOption } from './StudioInspectorPanel';
 import { ProSlotCanvasPreview } from './StudioProInspector';
 import {
@@ -489,6 +492,7 @@ export function StudioPageBuilder({
 
   // Elementor Pro tools & clipboard
   const [hubOpen, setHubOpen] = useState(false);
+  const [pluginsOpen, setPluginsOpen] = useState(false);
   const [finderOpen, setFinderOpen] = useState(false);
   const [revisionsOpen, setRevisionsOpen] = useState(false);
   const [jsonModalOpen, setJsonModalOpen] = useState(false);
@@ -1419,11 +1423,13 @@ export function StudioPageBuilder({
 
   const filteredWidgets = useMemo(() => {
     const q = widgetQuery.trim().toLowerCase();
-    if (!q) return CUSTOM_WIDGET_CATALOG;
-    return CUSTOM_WIDGET_CATALOG.filter(
+    const enabled = activePluginWidgetTypes(studio.plugins);
+    const available = CUSTOM_WIDGET_CATALOG.filter((w) => enabled.has(w.type));
+    if (!q) return available;
+    return available.filter(
       (w) => w.label.toLowerCase().includes(q) || w.hint.toLowerCase().includes(q)
     );
-  }, [widgetQuery]);
+  }, [studio.plugins, widgetQuery]);
 
   const filteredBuiltins = useMemo(() => {
     const entries = Object.entries(BUILTIN_BLOCK_META);
@@ -1944,6 +1950,15 @@ export function StudioPageBuilder({
             >
               <LayoutGrid className="h-3.5 w-3.5" />
               <span className="hidden xl:inline">همه صفحات</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPluginsOpen(true)}
+              title="مدیریت افزونه‌های صفحه‌ساز"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--primary)] hover:text-[var(--studio-ink)] whitespace-nowrap shrink-0"
+            >
+              <Puzzle className="h-3.5 w-3.5" />
+              <span className="hidden xl:inline">افزونه‌ها</span>
             </button>
             <select
               aria-label="انتخاب صفحه یا قالب برای ویرایش"
@@ -3202,6 +3217,13 @@ export function StudioPageBuilder({
           setPopupModalState({ open: true, popup: null });
         }}
         onDeletePopup={handleDeletePopup}
+      />
+
+      <StudioPluginManagerModal
+        open={pluginsOpen}
+        onClose={() => setPluginsOpen(false)}
+        initialPlugins={studio.plugins}
+        onChanged={() => onStudioChanged?.(false)}
       />
 
       <PopupSettingsModal

@@ -73,6 +73,7 @@ import type {
   StudioPopupSize,
   StudioPopupTargetPage,
   StudioPopupTrigger,
+  StudioPlugin,
   StudioPublicConfig,
   StudioRevision,
   StudioSavedTemplate,
@@ -89,6 +90,7 @@ import type {
   NotificationItem,
   PushSubscriptionRecord,
 } from '../src/shared/types.ts';
+import { BUILTIN_STUDIO_PLUGINS, mergeStudioPlugins } from '../src/lib/studioPluginCatalog.ts';
 import { DEFAULT_SMS_REMINDER_TEMPLATE } from '../src/shared/types.ts';
 import { ALLOWED_AVATAR_URLS, getDefaultAvatarUrl } from '../src/shared/avatars.ts';
 import {
@@ -9483,6 +9485,34 @@ ${complianceRule}
     addAudit(areq.user!.id, areq.user!.roles[0] || 'admin', 'studio.template.deleted', 'studio_template', req.params.id, {}, areq.requestId);
     store.save();
     res.json({ ok: true });
+  });
+
+  // Studio Plugin Registry: only signed-in admins can change plugin state.
+  // Plugin code is not uploaded or executed here; this endpoint manages the
+  // allowlisted, server-validated widget manifests shipped with the app.
+  router.get('/admin/studio/plugins', requireAuth(['admin', 'content_editor']), (_req, res) => {
+    const plugins = mergeStudioPlugins(store.data.studio.plugins);
+    store.data.studio.plugins = plugins;
+    res.json({ plugins });
+  });
+
+  router.patch('/admin/studio/plugins/:id', requireAuth(['admin']), (req, res) => {
+    const areq = req as AuthedRequest;
+    const id = sanitizeText(String(req.params.id || ''), 80);
+    if (!BUILTIN_STUDIO_PLUGINS.some((plugin) => plugin.id === id)) {
+      return sendError(res, 404, 'PLUGIN_NOT_FOUND', 'افزونهٔ مورد نظر در رجیستری امن پیدا نشد.', areq.requestId);
+    }
+    if (typeof req.body?.enabled !== 'boolean') {
+      return sendError(res, 422, 'PLUGIN_STATE_INVALID', 'وضعیت فعال یا غیرفعال افزونه معتبر نیست.', areq.requestId);
+    }
+    const plugins = mergeStudioPlugins(store.data.studio.plugins);
+    const plugin = plugins.find((item) => item.id === id)!;
+    plugin.status = req.body.enabled ? 'active' : 'inactive';
+    plugin.updatedAt = new Date().toISOString();
+    store.data.studio.plugins = plugins;
+    addAudit(areq.user!.id, 'admin', req.body.enabled ? 'studio.plugin.enabled' : 'studio.plugin.disabled', 'studio_plugin', id, { version: plugin.version }, areq.requestId);
+    store.save();
+    res.json({ plugin });
   });
 
   // Studio Feature Flags & Custom Quick-Launch Tiles

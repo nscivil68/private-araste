@@ -1328,6 +1328,22 @@ export interface StudioSavedTemplate {
   updatedAt?: string;
 }
 
+export type StudioPluginStatus = 'active' | 'inactive' | 'error';
+
+/** Server-validated plugin metadata; executable plugin code is never stored here. */
+export interface StudioPlugin {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  author: string;
+  status: StudioPluginStatus;
+  permissions: Array<'content.read' | 'content.write' | 'media.read' | 'forms.submit'>;
+  widgetTypes: CmsBlockType[];
+  installedAt: string;
+  updatedAt: string;
+}
+
 export interface StudioFeatureFlags {
   enableShop: boolean;
   enableMobileVisit: boolean;
@@ -1355,6 +1371,7 @@ export interface StudioConfig {
   customTiles: CustomQuickTile[];
   media?: StudioMediaAsset[];
   templates?: StudioSavedTemplate[];
+  plugins?: StudioPlugin[];
   systemTemplates?: Partial<Record<StudioSystemTemplateKey, StudioSystemTemplate>>;
   popups?: StudioPopup[];
   designSystem?: StudioDesignSystem;
@@ -1374,7 +1391,7 @@ export interface StudioPublicPageLink {
 }
 
 export interface StudioPublicConfig
-  extends Omit<StudioConfig, 'revisions' | 'formSubmissions' | 'roleManager' | 'media'> {
+  extends Omit<StudioConfig, 'revisions' | 'formSubmissions' | 'roleManager' | 'media' | 'plugins'> {
   pages: StudioPublicPageLink[];
   promoEndDate: string;
 }
