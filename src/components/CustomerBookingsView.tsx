@@ -41,6 +41,7 @@ import {
   toPersianDigits,
 } from '../shared/fa';
 import { CUSTOMER_AVATAR_PRESETS, getDefaultAvatarUrl } from '../shared/avatars';
+import { getTehranTodayJalali } from '../shared/jalali';
 import type {
   AftercareCard,
   Booking,
@@ -58,6 +59,7 @@ import type {
   User,
 } from '../shared/types';
 import { Tactile3DSprite } from './ArastehIcons3D';
+import { WorkspaceAnalyticsPanel } from './WorkspaceAnalyticsPanel';
 import {
   AftercareCardModal,
   CustomerAftercareSection,
@@ -378,6 +380,27 @@ export function CustomerBookingsView({
     .filter((v) => v.status === 'active')
     .reduce((sum, v) => sum + v.discountAmount, 0);
 
+  const customerCompleted = bookings.filter((booking) => booking.status === 'completed');
+  const customerCommitted = bookings.filter(
+    (booking) => booking.status === 'confirmed' || booking.status === 'pending'
+  );
+  const customerTotalSpent = customerCompleted.reduce(
+    (sum, booking) => sum + booking.priceSnapshot + booking.travelFee,
+    0
+  );
+  const customerMonthKey = getTehranTodayJalali().ymd.slice(0, 7);
+  const customerMonthSpent = customerCompleted
+    .filter((booking) => booking.date.startsWith(customerMonthKey))
+    .reduce((sum, booking) => sum + booking.priceSnapshot + booking.travelFee, 0);
+  const customerMonthPlan = customerMonthSpent + customerCommitted
+    .filter((booking) => booking.date.startsWith(customerMonthKey))
+    .reduce((sum, booking) => sum + booking.priceSnapshot + booking.travelFee, 0);
+  const customerSpendTrend = bookings
+    .slice()
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-8)
+    .map((booking) => ({ label: booking.date.slice(5), value: booking.priceSnapshot + booking.travelFee }));
+
   const filteredBookings =
     orderFilter === 'all' ? bookings : bookings.filter((b) => b.status === orderFilter);
 
@@ -454,6 +477,25 @@ export function CustomerBookingsView({
           </button>
         </div>
       </div>
+
+      <WorkspaceAnalyticsPanel
+        title="تصویر مالی شخصی"
+        subtitle="هزینه‌های ثبت‌شده، تعهدات فعال و برنامهٔ تقریبی همین ماه"
+        trendTitle="روند مبلغ نوبت‌ها"
+        points={customerSpendTrend}
+        kpis={[
+          { label: 'کل هزینه انجام‌شده', value: formatToman(customerTotalSpent), detail: `${toPersianDigits(customerCompleted.length)} نوبت تکمیل‌شده`, tone: 'green' },
+          { label: 'هزینه این ماه', value: formatToman(customerMonthSpent), detail: 'پرداخت/ثبت‌شده', tone: 'blue' },
+          { label: 'برنامه این ماه', value: formatToman(customerMonthPlan), detail: 'با احتساب نوبت‌های فعال', tone: 'pink' },
+          { label: 'تعهدات فعال', value: formatToman(customerCommitted.reduce((sum, booking) => sum + booking.priceSnapshot + booking.travelFee, 0)), detail: `${toPersianDigits(customerCommitted.length)} نوبت`, tone: 'amber' },
+        ]}
+        segments={[
+          { label: 'انجام‌شده', value: customerCompleted.length, tone: 'green' },
+          { label: 'در انتظار یا تأییدشده', value: customerCommitted.length, tone: 'blue' },
+          { label: 'لغوشده/ردشده', value: bookings.filter((booking) => booking.status === 'cancelled' || booking.status === 'rejected').length, tone: 'pink' },
+        ]}
+        insight={customerMonthPlan > customerMonthSpent ? 'با تکمیل نوبت‌های فعال، مبلغ برنامهٔ این ماه به‌روزرسانی می‌شود.' : 'هزینهٔ این ماه بر اساس نوبت‌های ثبت‌شده محاسبه شده است.'}
+      />
 
       {feedbackMsg && (
         <div className="rounded-2xl bg-[var(--status-ok-bg)] px-4 py-3 text-xs font-bold text-[var(--status-ok-ink)]">

@@ -50,6 +50,7 @@ import { suggestRepeatIntervalDays } from '../shared/loyalty';
 import type {
   AccountingReportResponse,
   AdCampaign,
+  AdReportData,
   Audience,
   Booking,
   ClientPackage,
@@ -81,6 +82,7 @@ import { AdReportView } from './AdReportView';
 import { Interactive3DTile, ProBadge3D, Tactile3DSprite } from './ArastehIcons3D';
 import { BookingDetailsModal } from './BookingDetailsModal';
 import { ProviderCalendarAndMarketing } from './ProviderCalendarAndMarketing';
+import { WorkspaceAnalyticsPanel } from './WorkspaceAnalyticsPanel';
 import type { ProviderSection, ProviderShellSummary } from './ProviderWorkspaceShell';
 import {
   SalonAccountingAndCrm,
@@ -182,6 +184,7 @@ export function ProviderPortalView({
   const [autoConfirmSaving, setAutoConfirmSaving] = useState(false);
   const [loadingPortal, setLoadingPortal] = useState(false);
   const [data, setData] = useState<ProviderMineResponse | null>(null);
+  const [adReport, setAdReport] = useState<AdReportData | null>(null);
   const [sellerData, setSellerData] = useState<SellerMineResponse | null>(null);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [prefillClient, setPrefillClient] = useState<SalonClient | null>(null);
@@ -260,8 +263,14 @@ export function ProviderPortalView({
           })
           .catch(() => {})
       );
+      tasks.push(
+        apiFetch<AdReportData>('/provider/mine/ad-reports')
+          .then(setAdReport)
+          .catch(() => setAdReport(null))
+      );
     } else {
       setData(null);
+      setAdReport(null);
     }
     if (isSel) {
       tasks.push(
@@ -951,6 +960,31 @@ export function ProviderPortalView({
               </section>
             );
           })()}
+
+          <WorkspaceAnalyticsPanel
+            title="تحلیل رشد و درآمد مرکز"
+            subtitle="تفکیک درآمد، روند رزرو و سهم ورودی تبلیغات در کنار مشتریان بازگشتی"
+            trendTitle="روند درآمد ثبت‌شده"
+            points={(() => {
+              const byDate = new Map<string, number>();
+              (data.ledger || [])
+                .filter((entry) => entry.kind === 'income')
+                .forEach((entry) => byDate.set(entry.date, (byDate.get(entry.date) || 0) + entry.amount));
+              return Array.from(byDate.entries()).sort(([a], [b]) => a.localeCompare(b)).slice(-8).map(([label, value]) => ({ label: label.slice(5), value }));
+            })()}
+            kpis={[
+              { label: 'درآمد این ماه', value: formatToman(data.accountingSummary?.monthIncome || 0), detail: `هزینه: ${formatToman(data.accountingSummary?.monthExpense || 0)}`, tone: 'green' },
+              { label: 'سود عملیاتی ماه', value: formatToman(data.accountingSummary?.monthNet || 0), detail: `حاشیه سود ${toPersianDigits(data.analytics?.profitMarginPct || 0)}٪`, tone: 'blue' },
+              { label: 'مشتریان بازگشتی', value: `${toPersianDigits(data.analytics?.repeatClientRatePct || 0)}٪`, detail: `${toPersianDigits((data.salonClients || []).filter((client) => client.visitsCount >= 2).length)} پرونده`, tone: 'pink' },
+              { label: 'رزرو منتسب به تبلیغ', value: toPersianDigits(adReport?.summary.bookings || 0), detail: adReport ? `هزینه تبلیغ: ${formatToman(adReport.campaign.spent)}` : 'گزارش تبلیغ در دسترس نیست', tone: 'amber' },
+            ]}
+            segments={[
+              { label: 'رزرو منتسب به تبلیغ', value: adReport?.summary.bookings || 0, tone: 'pink' },
+              { label: 'مشتریان بازگشتی', value: (data.salonClients || []).filter((client) => client.visitsCount >= 2).length, tone: 'green' },
+              { label: 'رزروهای مستقیم/سایر', value: Math.max(0, data.bookings.filter((booking) => booking.status === 'completed').length - (adReport?.summary.bookings || 0)), tone: 'blue' },
+            ]}
+            insight={adReport ? `کمپین «${adReport.campaign.title}» تا اینجا ${toPersianDigits(adReport.summary.bookings)} رزرو منتسب ایجاد کرده است.` : 'برای تفکیک ورودی تبلیغات، ابتدا یک کمپین فعال و گزارش‌پذیر ثبت کنید.'}
+          />
 
           {/* 4-Column Full-Width KPI Strip */}
           <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">

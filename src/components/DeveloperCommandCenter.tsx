@@ -61,6 +61,7 @@ import type {
   UserRole,
 } from '../shared/types';
 import type { StudioSection } from './AdminDashboardView';
+import { WorkspaceAnalyticsPanel } from './WorkspaceAnalyticsPanel';
 
 export interface BookingInspectPayload {
   booking: Booking;
@@ -805,6 +806,30 @@ export function DeveloperOverviewHub({
           <span className="ms-auto text-[11px] text-slate-400 tabular-nums">خطای مرورگر: {toPersianDigits(frontendErrors)} · پیامک ناموفق: {toPersianDigits(smsFailed)}</span>
         </div>
       </div>
+
+      <WorkspaceAnalyticsPanel
+        title="تحلیل عملیاتی پلتفرم"
+        subtitle="روند رزرو، گردش مالی و سلامت سرویس با داده‌های زندهٔ مرکز کنترل"
+        trendTitle="روند روزانهٔ رزروها"
+        points={(() => {
+          const byDate = new Map<string, number>();
+          data.bookings.forEach((booking) => byDate.set(booking.date, (byDate.get(booking.date) || 0) + 1));
+          return Array.from(byDate.entries()).sort(([a], [b]) => a.localeCompare(b)).slice(-8).map(([label, value]) => ({ label: label.slice(5), value }));
+        })()}
+        kpis={[
+          { label: 'کاربران فعال', value: toPersianDigits(data.kpis.activeUsers), detail: `${toPersianDigits(data.kpis.activeProviders)} سرویس‌دهنده`, tone: 'green' },
+          { label: 'گردش ناخالص رزرو', value: formatToman(data.kpis.totalBookingGmv), detail: `${toPersianDigits(stats.completed)} رزرو انجام‌شده`, tone: 'blue' },
+          { label: 'درآمد خالص پلتفرم', value: formatToman(data.kpis.platformNet), detail: `${toPersianDigits(data.kpis.activeSubscriptions)} اشتراک فعال`, tone: 'pink' },
+          { label: 'رخدادهای خطا', value: toPersianDigits(totalErrors), detail: `نرخ درخواست ${toPersianDigits(errorRatePct)}٪`, tone: totalErrors > 0 ? 'amber' : 'green' },
+        ]}
+        segments={[
+          { label: 'انجام‌شده', value: stats.completed, tone: 'green' },
+          { label: 'در انتظار/تأییدشده', value: stats.pending + stats.confirmed, tone: 'blue' },
+          { label: 'لغوشده/ردشده', value: stats.cancelled + stats.rejected, tone: 'pink' },
+          { label: 'عدم حضور', value: stats.noShow, tone: 'amber' },
+        ]}
+        insight={totalErrors > 0 ? `${toPersianDigits(totalErrors)} خطای ثبت‌شده نیازمند بررسی در لاگ‌هاست.` : 'رخداد خطای عملیاتی ثبت‌شده‌ای در دادهٔ فعلی دیده نمی‌شود.'}
+      />
 
       {/* Primary 4-Column KPI Strip */}
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
