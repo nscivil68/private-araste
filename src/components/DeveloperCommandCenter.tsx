@@ -750,27 +750,45 @@ export function DeveloperOverviewHub({
       : '0';
 
   return (
-    <div className="space-y-5">
-      {/* Compact Command Header */}
-      <div className="rounded-2xl bg-gradient-to-l from-[#1E1B4B] via-[#272462] to-[#3730A3] text-white p-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1 max-w-2xl">
-          <div className="text-xs text-indigo-200 tabular-nums">
-            سلام {user.firstName} · مرکز کنترل و پشتیبانی توسعه‌دهنده · آپتایم{' '}
-            {formatUptimeFa(data.telemetry.uptimeSec, toPersianDigits)} · پاسخ{' '}
-            {toPersianDigits(data.telemetry.avgLatencyMs)}ms · نرخ خطا {toPersianDigits(errorRatePct)}٪
+    <div className="space-y-6">
+      {/* Figma-inspired command header: dark operational surface + live telemetry */}
+      <div className="relative overflow-hidden rounded-[28px] border border-slate-800 bg-[linear-gradient(120deg,#0f172a_0%,#172033_58%,#0f766e_145%)] p-5 text-white shadow-[0_18px_45px_rgba(15,23,42,0.18)] sm:p-6">
+        <div className="pointer-events-none absolute -left-16 -top-20 h-56 w-56 rounded-full bg-teal-400/10 blur-3xl" />
+        <div className="relative flex flex-wrap items-start justify-between gap-6">
+          <div className="max-w-2xl space-y-3">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/25 bg-emerald-300/10 px-2.5 py-1 text-emerald-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_0_4px_rgba(110,231,183,0.12)]" />
+                سیستم زنده
+              </span>
+              <span>مرکز کنترل توسعه‌دهنده</span>
+              <span className="text-slate-500">·</span>
+              <span className="tabular-nums">سلام {user.firstName}</span>
+            </div>
+            <h1 className="text-xl font-extrabold leading-tight sm:text-2xl">همه‌چیز برای تصمیم‌گیری سریع، در یک نگاه</h1>
+            <p className="max-w-xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+              نوبت‌ها، درآمد، عملکرد سالن‌ها و خطاهای زنده را از همین پیشخوان مدیریت کنید و فقط با چند کلیک وارد ابزار موردنیاز شوید.
+            </p>
           </div>
-          <h1 className="text-lg sm:text-xl font-extrabold">
-            اشراف کامل بر پرونده‌ها، درآمدها، نوبت‌ها و خطاهای زنده سیستم
-          </h1>
-          <p className="text-xs text-indigo-100/90 leading-relaxed">
-            از همین پیشخوان می‌توانید وضعیت نوبت‌ها را تأیید، لغو یا عدم حضور بزنید، پرونده سالن‌ها، متخصصان و مشتریان را بررسی کنید و تمام لاگ‌ها و پیامک‌ها را رصد نمایید.
-          </p>
+          <div className="grid min-w-[280px] flex-1 grid-cols-2 gap-2 sm:max-w-[380px]">
+            {[
+              { label: 'آپتایم', value: formatUptimeFa(data.telemetry.uptimeSec, toPersianDigits) },
+              { label: 'پاسخ متوسط', value: `${toPersianDigits(data.telemetry.avgLatencyMs)}ms` },
+              { label: 'درخواست‌ها', value: toPersianDigits(data.telemetry.totalRequests) },
+              { label: 'نرخ خطا', value: `${toPersianDigits(errorRatePct)}٪` },
+            ].map((item) => (
+              <div key={item.label} className="rounded-2xl border border-white/10 bg-white/[0.08] px-3.5 py-3 backdrop-blur-sm">
+                <div className="text-[10px] font-semibold text-slate-400">{item.label}</div>
+                <div className="mt-1 text-sm font-extrabold tabular-nums text-white">{item.value}</div>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="relative mt-5 flex flex-wrap items-center gap-2 border-t border-white/10 pt-4">
           <button
             type="button"
             onClick={() => onRefresh()}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 px-3.5 text-xs font-bold text-white whitespace-nowrap cursor-pointer"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-white/10 px-3.5 text-xs font-bold text-white transition-colors hover:bg-white/20 whitespace-nowrap cursor-pointer"
           >
             <RefreshCw className="h-4 w-4" />
             بروزرسانی زنده
@@ -779,24 +797,25 @@ export function DeveloperOverviewHub({
             type="button"
             disabled={exportingZip}
             onClick={onDownloadZip}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-white px-4 text-xs font-extrabold text-[#1E1B4B] hover:bg-indigo-50 disabled:opacity-60 whitespace-nowrap cursor-pointer"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-white px-4 text-xs font-extrabold text-slate-900 transition-colors hover:bg-teal-50 disabled:opacity-60 whitespace-nowrap cursor-pointer"
           >
             <Download className="h-4 w-4" />
             <span>{exportingZip ? 'در حال بسته‌بندی...' : 'دانلود ZIP پروژه'}</span>
           </button>
+          <span className="ms-auto text-[11px] text-slate-400 tabular-nums">خطای مرورگر: {toPersianDigits(frontendErrors)} · پیامک ناموفق: {toPersianDigits(smsFailed)}</span>
         </div>
       </div>
 
       {/* Primary 4-Column KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
         <button
           type="button"
           onClick={() => onNavigate('operations')}
-          className="rounded-xl border border-[var(--line)] bg-[var(--card)] p-4 text-start hover:border-[var(--primary)] transition-colors cursor-pointer"
+          className="group rounded-2xl border border-[var(--line)] bg-[var(--card)] p-4 text-start shadow-[0_8px_24px_rgba(15,23,42,0.04)] transition-all hover:-translate-y-0.5 hover:border-[var(--primary)] hover:shadow-[0_12px_28px_rgba(15,23,42,0.08)] cursor-pointer"
         >
           <div className="flex items-center justify-between text-xs text-[var(--mut)]">
             <span>کل نوبت‌ها و وضعیت‌ها</span>
-            <Calendar className="h-4 w-4 text-[var(--primary)]" />
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-[var(--primary)] dark:bg-emerald-950/40"><Calendar className="h-4 w-4" /></span>
           </div>
           <div className="mt-1.5 text-xl font-extrabold text-[var(--ink)] tabular-nums">
             {toPersianDigits(stats.total)} نوبت
@@ -810,11 +829,11 @@ export function DeveloperOverviewHub({
         <button
           type="button"
           onClick={() => onNavigate('finance')}
-          className="rounded-xl border border-[var(--line)] bg-[var(--card)] p-4 text-start hover:border-[var(--primary)] transition-colors cursor-pointer"
+          className="group rounded-2xl border border-[var(--line)] bg-[var(--card)] p-4 text-start shadow-[0_8px_24px_rgba(15,23,42,0.04)] transition-all hover:-translate-y-0.5 hover:border-[var(--primary)] hover:shadow-[0_12px_28px_rgba(15,23,42,0.08)] cursor-pointer"
         >
           <div className="flex items-center justify-between text-xs text-[var(--mut)]">
             <span>گردش نوبت‌ها و درآمد سالن‌ها</span>
-            <Wallet className="h-4 w-4 text-emerald-600" />
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-emerald-600 dark:bg-sky-950/40"><Wallet className="h-4 w-4" /></span>
           </div>
           <div className="mt-1.5 text-xl font-extrabold text-[var(--ink)] tabular-nums">
             {formatToman(stats.grossBookingGmv)}
@@ -828,11 +847,11 @@ export function DeveloperOverviewHub({
         <button
           type="button"
           onClick={() => onNavigate('finance')}
-          className="rounded-xl border border-[var(--line)] bg-[var(--card)] p-4 text-start hover:border-[var(--primary)] transition-colors cursor-pointer"
+          className="group rounded-2xl border border-[var(--line)] bg-[var(--card)] p-4 text-start shadow-[0_8px_24px_rgba(15,23,42,0.04)] transition-all hover:-translate-y-0.5 hover:border-[var(--primary)] hover:shadow-[0_12px_28px_rgba(15,23,42,0.08)] cursor-pointer"
         >
           <div className="flex items-center justify-between text-xs text-[var(--mut)]">
             <span>درآمد پلتفرم و کارت هدیه</span>
-            <CreditCard className="h-4 w-4 text-[var(--studio-ink)]" />
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-50 text-[var(--studio-ink)] dark:bg-violet-950/40"><CreditCard className="h-4 w-4" /></span>
           </div>
           <div className="mt-1.5 text-xl font-extrabold text-[var(--ink)] tabular-nums">
             {formatToman(data.kpis.platformIncome)}
@@ -846,11 +865,11 @@ export function DeveloperOverviewHub({
         <button
           type="button"
           onClick={() => onNavigate('logs')}
-          className="rounded-xl border border-[var(--line)] bg-[var(--card)] p-4 text-start hover:border-[var(--primary)] transition-colors cursor-pointer"
+          className="group rounded-2xl border border-[var(--line)] bg-[var(--card)] p-4 text-start shadow-[0_8px_24px_rgba(15,23,42,0.04)] transition-all hover:-translate-y-0.5 hover:border-[var(--primary)] hover:shadow-[0_12px_28px_rgba(15,23,42,0.08)] cursor-pointer"
         >
           <div className="flex items-center justify-between text-xs text-[var(--mut)]">
             <span>خطاها، هشدارها و پیامک</span>
-            <Activity className={`h-4 w-4 ${totalErrors > 0 || smsFailed > 0 ? 'text-red-600' : 'text-emerald-600'}`} />
+            <span className={`flex h-8 w-8 items-center justify-center rounded-xl ${totalErrors > 0 || smsFailed > 0 ? 'bg-red-50 text-red-600 dark:bg-red-950/40' : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40'}`}><Activity className="h-4 w-4" /></span>
           </div>
           <div
             className={`mt-1.5 text-xl font-extrabold tabular-nums ${

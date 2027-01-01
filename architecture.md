@@ -111,3 +111,7 @@ Arasteh helps people find, book and operate beauty and care services in one Pers
 ### Wordmark and signature color
 
 The loop mark represents a continuous care journey from discovery to aftercare. Arasteh green, centered on `#22A958`, is the ownable signature color used for trust and successful actions.
+
+### Developer command center visual direction
+
+The developer dashboard extends the Arasteh language with a Figma-inspired operational shell: a deep slate hero surface for live system status, compact telemetry tiles, rounded modular KPI cards, and teal/emerald status accents. This is a visual treatment for the admin workspace only; product behavior, role-gated routes, auditability and existing data contracts remain unchanged. The dashboard should stay RTL-first, readable at dense desktop widths and collapse into the existing mobile navigation without introducing decorative imagery that competes with operational information.
